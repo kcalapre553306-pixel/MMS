@@ -28,76 +28,157 @@ class InventoryView(QWidget):
                 background: #FFFFFF;
                 border: none;
                 font-size: 13px;
-                gridline-color: #F3F4F6;
+                outline: none;
+                selection-background-color: #EEF2FF;
+                border-radius: 12px;
+                gridline-color: transparent;
             }
-            QTableWidget::item { padding: 8px 10px; color: #374151; }
+
+            QTableWidget::item {
+                padding: 0px 12px;
+                color: #1E293B;
+                border-bottom: 1px solid #F1F5F9;
+            }
+
             QTableWidget::item:selected {
                 background-color: #EEF2FF;
-                color: #1F2937;
+                color: #111827;
             }
+
+            QTableWidget::item:hover {
+                background-color: #F8FAFC;
+            }
+
             QHeaderView::section {
-                background-color: #F9FAFB;
-                color: #6B7280;
-                font-size: 12px;
-                font-weight: 600;
+                background-color: #F8FAFC;
+                color: #64748B;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.6px;
                 padding: 10px 10px;
                 border: none;
-                border-bottom: 1px solid #E5E7EB;
+                border-bottom: 2px solid #E5E7EB;
+                text-transform: uppercase;
             }
-            QFrame#TableCard { background-color: #FFFFFF; border-radius: 12px; }
-            QLabel#PageTitle { font-size: 22px; font-weight: 700; color: #1A1A2E; }
-            QLabel#CountLabel { font-size: 13px; color: #6B7280; }
 
             QPushButton#BtnStock {
-                background-color: #D1FAE5;
-                color: #065F46;
-                border: none; border-radius: 6px;
-                font-size: 11px; font-weight: 600;
-                padding: 5px 8px;
+                font-family: 'Segoe UI', sans-serif;
+                background: #EFF6FF;
+                color: #1D4ED8;
+                border: 1.5px solid #BFDBFE;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 700;
+                padding: 6px 14px;
+                min-width: 70px;
             }
-            QPushButton#BtnStock:hover { background-color: #A7F3D0; }
+            QPushButton#BtnStock:hover {
+                background: #DBEAFE;
+                border-color: #60A5FA;
+            }
+            QPushButton#BtnStock:disabled {
+                background: #F1F5F9;
+                color: #94A3B8;
+                border-color: #E2E8F0;
+            }
 
             QPushButton#BtnDispense {
-                background-color: #FEF3C7;
-                color: #92400E;
-                border: none; border-radius: 6px;
-                font-size: 11px; font-weight: 600;
-                padding: 5px 8px;
+                font-family: 'Segoe UI', sans-serif;
+                background: #FFFBEB;
+                color: #B45309;
+                border: 1.5px solid #FDE68A;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 700;
+                padding: 6px 14px;
+                min-width: 70px;
             }
-            QPushButton#BtnDispense:hover { background-color: #FDE68A; }
+            QPushButton#BtnDispense:hover {
+                background: #FEF3C7;
+                border-color: #FCD34D;
+            }
+            QPushButton#BtnDispense:disabled {
+                background: #F1F5F9;
+                color: #94A3B8;
+                border-color: #E2E8F0;
+            }
 
             QPushButton#BtnEdit {
-                background-color: #EDE9FE;
-                color: #4F46E5;
-                border: none; border-radius: 6px;
-                font-size: 11px; font-weight: 500;
-                padding: 5px 8px;
+                font-family: 'Segoe UI', sans-serif;
+                background: #F0FDF4;
+                color: #15803D;
+                border: 1.5px solid #BBF7D0;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 700;
+                padding: 6px 14px;
+                min-width: 70px;
             }
-            QPushButton#BtnEdit:hover { background-color: #DDD6FE; }
+            QPushButton#BtnEdit:hover {
+                background: #DCFCE7;
+                border-color: #4ADE80;
+            }
+            QPushButton#BtnEdit:disabled {
+                background: #F1F5F9;
+                color: #94A3B8;
+                border-color: #E2E8F0;
+            }
 
             QPushButton#BtnDelete {
-                background-color: #FEE2E2;
-                color: #EF4444;
-                border: none; border-radius: 6px;
-                font-size: 11px; font-weight: 500;
-                padding: 5px 8px;
+                font-family: 'Segoe UI', sans-serif;
+                background: #FFF1F2;
+                color: #B91C1C;
+                border: 1.5px solid #FECACA;
+                border-radius: 6px;
+                font-size: 13px;
+                font-weight: 700;
+                padding: 6px 14px;
+                min-width: 70px;
             }
-            QPushButton#BtnDelete:hover { background-color: #FECACA; }
+            QPushButton#BtnDelete:hover {
+                background: #FEE2E2;
+                border-color: #F87171;
+            }
+            QPushButton#BtnDelete:disabled {
+                background: #F1F5F9;
+                color: #94A3B8;
+                border-color: #E2E8F0;
+            }
 
             QPushButton#BtnRefresh {
-                background-color: #4F46E5; color: #FFFFFF;
-                border: none; border-radius: 8px;
-                font-size: 13px; font-weight: 500;
-                padding: 8px 18px;
+                background: #FFFFFF;
+                color: #4F46E5;
+                border: 1px solid #C7D2FE;
+                border-radius: 7px;
+                font-size: 12px;
+                font-weight: 600;
+                padding: 6px 16px;
             }
-            QPushButton#BtnRefresh:hover { background-color: #4338CA; }
+            QPushButton#BtnRefresh:hover {
+                background: #EEF2FF;
+            }
 
+            QLabel#PageTitle {
+                font-size: 20px;
+                font-weight: 700;
+                color: #18181B;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QLabel#CountLabel {
+                font-size: 12px;
+                color: #6B7280;
+                font-family: 'Segoe UI', sans-serif;
+                background: #F3F4F6;
+                border-radius: 10px;
+                padding: 3px 10px;
+            }
             QLabel#LowStockWarning {
-                background-color: #FEF3C7;
+                background: #FFFBEB;
                 color: #92400E;
+                border: 1px solid #FDE68A;
                 border-radius: 8px;
                 padding: 8px 14px;
-                font-size: 13px;
+                font-size: 12px;
                 font-weight: 500;
             }
         """)
@@ -105,8 +186,8 @@ class InventoryView(QWidget):
     # ── UI BUILD ──────────────────────────────────────────────
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 28, 28, 28)
-        root.setSpacing(12)
+        root.setContentsMargins(24, 20, 24, 20)
+        root.setSpacing(10)
 
         # Header row
         header_row = QHBoxLayout()
@@ -134,29 +215,113 @@ class InventoryView(QWidget):
         # Table card
         card = QFrame()
         card.setObjectName("TableCard")
+        card.setStyleSheet(
+            "QFrame#TableCard{"
+            "  background:#FFFFFF;"
+            "  border-radius:12px;"
+            "  border:1px solid #E5E7EB;"
+            "}"
+        )
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(0, 0, 0, 0)
+        card_layout.setSpacing(0)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(10)
+        self.table.setColumnCount(9)
         self.table.setHorizontalHeaderLabels([
-            "Name", "Category", "Qty", "Unit",
-            "Expiry Date", "Price", "Manufacturer", "Batch", "Status", "Actions"
+        "Medicine", "Category", "Stock", "Unit",
+        "Expiry", "Price", "Manufacturer", "Batch", "Status"
         ])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(9, 220)
+
+        header = self.table.horizontalHeader()
+
+# Cleaner sizing
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)   # Medicine
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(7, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(8, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(8, 130)
+
+# Better spacing
+        self.table.verticalHeader().setDefaultSectionSize(62)
+
+# Smooth modern feel
+        self.table.setShowGrid(False)
+        self.table.setWordWrap(False)
+
+# Hover highlight
+        self.table.setMouseTracking(True)
+
+# Cleaner row behavior
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+
+# Alternate rows
+        self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setAlternatingRowColors(False)
 
+        # ── Action toolbar (above table) ──────────────────────
+        toolbar = QWidget()
+        toolbar.setStyleSheet("background:#F8FAFC; border-bottom:1px solid #E5E7EB;")
+        toolbar_layout = QHBoxLayout(toolbar)
+        toolbar_layout.setContentsMargins(14, 10, 14, 10)
+        toolbar_layout.setSpacing(8)
+
+        lbl_hint = QLabel("")
+        lbl_hint.setStyleSheet(
+            "font-size:12px; color:#6B7280; font-family:'Segoe UI',sans-serif; background:transparent;"
+        )
+        toolbar_layout.addWidget(lbl_hint)
+        toolbar_layout.addStretch()
+
+        self.btn_tb_stock = QPushButton("± Stock")
+        self.btn_tb_stock.setObjectName("BtnStock")
+        self.btn_tb_stock.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_tb_stock.setEnabled(False)
+        self.btn_tb_stock.clicked.connect(self._toolbar_stock)
+
+        self.btn_tb_dispense = QPushButton("Dispense")
+        self.btn_tb_dispense.setObjectName("BtnDispense")
+        self.btn_tb_dispense.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_tb_dispense.setEnabled(False)
+        self.btn_tb_dispense.clicked.connect(self._toolbar_dispense)
+
+        self.btn_tb_edit = QPushButton("Edit")
+        self.btn_tb_edit.setObjectName("BtnEdit")
+        self.btn_tb_edit.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_tb_edit.setEnabled(False)
+        self.btn_tb_edit.clicked.connect(self._toolbar_edit)
+
+        self.btn_tb_delete = QPushButton("Delete")
+        self.btn_tb_delete.setObjectName("BtnDelete")
+        self.btn_tb_delete.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        self.btn_tb_delete.setEnabled(False)
+        self.btn_tb_delete.clicked.connect(self._toolbar_delete)
+
+        for btn in (self.btn_tb_stock, self.btn_tb_dispense,
+                    self.btn_tb_edit, self.btn_tb_delete):
+            btn.setMinimumHeight(32)
+            btn.setMinimumWidth(80)
+            toolbar_layout.addWidget(btn)
+
+        card_layout.addWidget(toolbar)
         card_layout.addWidget(self.table)
         root.addWidget(card)
+
+        # Enable toolbar buttons when a row is selected
+        self.table.itemSelectionChanged.connect(self._on_selection_changed)
 
     # ── LOAD DATA ─────────────────────────────────────────────
     def load_data(self):
         medicines = MedicineController.get_all_medicines()
+        self._medicines = medicines  # store for toolbar actions
         self.table.setRowCount(0)
         self.count_label.setText(f"{len(medicines)} medicine{'s' if len(medicines)!=1 else ''}")
 
@@ -176,7 +341,7 @@ class InventoryView(QWidget):
             empty.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             empty.setForeground(QColor("#9CA3AF"))
             self.table.setItem(0, 0, empty)
-            self.table.setSpan(0, 0, 1, 10)
+            self.table.setSpan(0, 0, 1, 9)
             return
 
         self.table.setSpan(0, 0, 1, 1)
@@ -199,65 +364,55 @@ class InventoryView(QWidget):
 
             self._set_item(row_idx, 0, med["name"],         bold=True,  row_bg=row_bg)
             self._set_item(row_idx, 1, med["category"],                  row_bg=row_bg)
-            self._set_item(row_idx, 2, str(qty),                         row_bg=row_bg,
-                           fg="#EF4444" if is_low else None)
+
+            # Stock — colored red if low
+            bg = row_bg.name() if row_bg else '#FFFFFF'
+            stock_color = "#EF4444" if is_low else "#1E293B"
+            stock_weight = "700" if is_low else "400"
+            stock_label = QLabel(str(qty))
+            stock_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            stock_label.setStyleSheet(
+                f"background-color: {bg}; color: {stock_color}; "
+                f"font-weight: {stock_weight}; font-size: 13px; "
+                f"font-family: 'Segoe UI', sans-serif;"
+            )
+            self.table.setCellWidget(row_idx, 2, stock_label)
+
             self._set_item(row_idx, 3, med["unit"],                      row_bg=row_bg)
             self._set_item(row_idx, 4, str(expiry),                      row_bg=row_bg)
             self._set_item(row_idx, 5, f"₱{float(med['price']):.2f}",   row_bg=row_bg)
             self._set_item(row_idx, 6, med["manufacturer"],              row_bg=row_bg)
             self._set_item(row_idx, 7, med["batch_number"],              row_bg=row_bg)
 
-            # Status badge
-            status_item = QTableWidgetItem(status)
-            status_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            status_item.setForeground(QColor(color["text"]))
-            status_item.setBackground(QColor(color["bg"]))
-            self.table.setItem(row_idx, 8, status_item)
+            # Status badge — compact pill
+            badge_widget = QWidget()
+            badge_widget.setStyleSheet(f"background: {row_bg.name() if row_bg else '#FFFFFF'};")
+            badge_layout = QHBoxLayout(badge_widget)
+            badge_layout.setContentsMargins(4, 0, 4, 0)
+            badge_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            badge_label = QLabel(status)
+            badge_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            badge_label.setStyleSheet(f"""
+                background-color: {color['bg']};
+                color: {color['text']};
+                border-radius: 8px;
+                padding: 3px 6px;
+                font-size: 11px;
+                font-weight: 700;
+                font-family: 'Segoe UI', sans-serif;
+                min-width: 90px;
+            """)
+            badge_layout.addWidget(badge_label)
+            self.table.setCellWidget(row_idx, 8, badge_widget)
 
-            # ── Action buttons ────────────────────────────────
-            action_widget = QWidget()
-            if row_bg:
-                action_widget.setStyleSheet(f"background:{row_bg.name()};")
-            action_layout = QHBoxLayout(action_widget)
-            action_layout.setContentsMargins(4, 2, 4, 2)
-            action_layout.setSpacing(4)
-
-            # ± Stock
-            btn_stock = QPushButton("± Stock")
-            btn_stock.setObjectName("BtnStock")
-            btn_stock.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            btn_stock.clicked.connect(lambda _, m=med: self._open_stock_adjust(m))
-
-            # Dispense
-            btn_dispense = QPushButton("Dispense")
-            btn_dispense.setObjectName("BtnDispense")
-            btn_dispense.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            btn_dispense.clicked.connect(lambda _, m=med: self._open_dispense(m))
-
-            # Edit
-            btn_edit = QPushButton("Edit")
-            btn_edit.setObjectName("BtnEdit")
-            btn_edit.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            btn_edit.clicked.connect(lambda _, m=med: self._open_edit(m))
-
-            # Delete
-            btn_del = QPushButton("Del")
-            btn_del.setObjectName("BtnDelete")
-            btn_del.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-            btn_del.clicked.connect(lambda _, m=med: self._confirm_delete(m))
-
-            action_layout.addWidget(btn_stock)
-            action_layout.addWidget(btn_dispense)
-            action_layout.addWidget(btn_edit)
-            action_layout.addWidget(btn_del)
-            self.table.setCellWidget(row_idx, 9, action_widget)
-            self.table.setRowHeight(row_idx, 50)
+            self.table.setRowHeight(row_idx, 46)
 
     # ── HELPERS ───────────────────────────────────────────────
     def _set_item(self, row, col, text, bold=False, row_bg=None, fg=None):
         item = QTableWidgetItem(text)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         if bold:
-            f = item.font(); f.setBold(True); item.setFont(f)
+            f = item.font(); f.setPointSize(13); f.setBold(True); item.setFont(f)
         if row_bg:
             item.setBackground(row_bg)
         if fg:
@@ -276,7 +431,43 @@ class InventoryView(QWidget):
             return "Low Stock",     {"text": "#92400E", "bg": "#FEF3C7"}
         return "Good",              {"text": "#166534", "bg": "#DCFCE7"}
 
-    # ── 1. STOCK ADJUSTMENT DIALOG ────────────────────────────
+    # ── TOOLBAR SELECTION ─────────────────────────────────────
+    def _on_selection_changed(self):
+        has_selection = bool(self.table.selectedItems())
+        for btn in (self.btn_tb_stock, self.btn_tb_dispense,
+                    self.btn_tb_edit, self.btn_tb_delete):
+            btn.setEnabled(has_selection)
+
+    def _selected_medicine(self):
+        rows = self.table.selectedItems()
+        if not rows:
+            return None
+        row = self.table.currentRow()
+        if hasattr(self, '_medicines') and row < len(self._medicines):
+            return self._medicines[row]
+        return None
+
+    def _toolbar_stock(self):
+        med = self._selected_medicine()
+        if med:
+            self._open_stock_adjust(med)
+
+    def _toolbar_dispense(self):
+        med = self._selected_medicine()
+        if med:
+            self._open_dispense(med)
+
+    def _toolbar_edit(self):
+        med = self._selected_medicine()
+        if med:
+            self._open_edit(med)
+
+    def _toolbar_delete(self):
+        med = self._selected_medicine()
+        if med:
+            self._confirm_delete(med)
+
+
     def _open_stock_adjust(self, med):
         dialog = StockAdjustDialog(med, user_id=self.user_id, parent=self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -319,119 +510,201 @@ class StockAdjustDialog(QDialog):
         self.medicine = medicine
         self.user_id  = user_id
         self.setWindowTitle(f"Adjust Stock — {medicine['name']}")
-        self.setFixedWidth(380)
+        self.setFixedWidth(400)
         self._apply_styles()
         self._build_ui()
 
     def _apply_styles(self):
         self.setStyleSheet("""
-            QDialog { background: #FFFFFF; }
-            QLabel#DlgTitle { font-size: 17px; font-weight: 700; color: #1A1A2E; }
+            QDialog {
+                background: #FFFFFF;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QLabel#DlgTitle {
+                font-size: 16px; font-weight: 700; color: #18181B;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QLabel#DlgSub {
+                font-size: 12px; color: #6B7280;
+                font-family: 'Segoe UI', sans-serif;
+            }
             QLabel#CurrentStock {
-                font-size: 28px; font-weight: 700; color: #4F46E5;
+                font-size: 32px; font-weight: 800; color: #4F46E5;
+                font-family: 'Segoe UI', sans-serif;
                 qproperty-alignment: AlignCenter;
             }
-            QLabel#StockSub { font-size: 12px; color: #6B7280; qproperty-alignment: AlignCenter; }
-            QLabel#FieldLabel { font-size: 13px; font-weight: 500; color: #374151; }
-            QSpinBox#Input {
+            QLabel#StockSub {
+                font-size: 11px; color: #6B7280;
+                font-family: 'Segoe UI', sans-serif;
+                qproperty-alignment: AlignCenter;
+            }
+            QLabel#FieldLabel {
+                font-size: 12px; font-weight: 600; color: #374151;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QSpinBox#Input, QLineEdit#Input {
                 border: 1.5px solid #E5E7EB; border-radius: 8px;
-                padding: 10px 14px; font-size: 16px; font-weight: 600;
-                color: #1F2937; background: #FFFFFF; min-height: 44px;
+                padding: 9px 12px; font-size: 14px; font-weight: 500;
+                color: #1F2937; background: #FFFFFF; min-height: 38px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QSpinBox#Input:focus { border-color: #4F46E5; }
-            QRadioButton { font-size: 14px; color: #374151; padding: 6px; }
+            QSpinBox#Input:focus, QLineEdit#Input:focus {
+                border-color: #6366F1;
+                background: #FAFAFE;
+            }
+            QSpinBox#Input::up-button, QDoubleSpinBox#Input::up-button,
+            QSpinBox#Input::down-button, QDoubleSpinBox#Input::down-button {
+                width: 18px;
+                border: none;
+                background: #F3F4F6;
+                border-radius: 4px;
+                margin: 2px 2px;
+            }
+            QSpinBox#Input::up-button:hover, QDoubleSpinBox#Input::up-button:hover,
+            QSpinBox#Input::down-button:hover, QDoubleSpinBox#Input::down-button:hover {
+                background: #E5E7EB;
+            }
+            QSpinBox#Input::up-arrow, QDoubleSpinBox#Input::up-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-bottom: 5px solid #6B7280;
+            }
+            QSpinBox#Input::down-arrow, QDoubleSpinBox#Input::down-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-top: 5px solid #6B7280;
+            }
+            QRadioButton {
+                font-size: 13px; color: #374151; padding: 4px 8px;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QRadioButton::indicator { width: 16px; height: 16px; }
             QPushButton#BtnAdd {
-                background: #D1FAE5; color: #065F46;
-                border: none; border-radius: 8px;
-                font-size: 14px; font-weight: 600; padding: 10px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #111827; border-radius: 9px;
+                font-size: 14px; font-weight: 700;
+                padding: 12px 0px; min-height: 44px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnAdd:hover { background: #A7F3D0; }
+            QPushButton#BtnAdd:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnAdd:pressed { background: #E5E7EB; color: #111827; }
             QPushButton#BtnDeduct {
-                background: #FEE2E2; color: #991B1B;
-                border: none; border-radius: 8px;
-                font-size: 14px; font-weight: 600; padding: 10px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #111827; border-radius: 9px;
+                font-size: 14px; font-weight: 700;
+                padding: 12px 0px; min-height: 44px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnDeduct:hover { background: #FECACA; }
+            QPushButton#BtnDeduct:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnDeduct:pressed { background: #E5E7EB; color: #111827; }
             QPushButton#BtnCancel {
-                background: #F3F4F6; color: #374151;
-                border: none; border-radius: 8px;
-                font-size: 14px; padding: 10px;
+                background: #FFFFFF; color: #111827;
+                border: 1.5px solid #D1D5DB; border-radius: 9px;
+                font-size: 14px; font-weight: 500;
+                padding: 10px 0px; min-height: 44px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnCancel:hover { background: #E5E7EB; }
+            QPushButton#BtnCancel:hover   { background: #F9FAFB; color: #111827; }
+            QPushButton#BtnCancel:pressed { background: #F3F4F6; color: #111827; }
         """)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # Title
-        title = QLabel(f"± Stock Adjustment")
-        title.setObjectName("DlgTitle")
-        layout.addWidget(title)
+        # ── Colored header strip ──────────────────────────────
+        header = QFrame()
+        header.setStyleSheet("background:#4F46E5; border-radius:0px;")
+        header.setFixedHeight(72)
+        h_layout = QVBoxLayout(header)
+        h_layout.setContentsMargins(22, 14, 22, 14)
+        h_layout.setSpacing(2)
+        title = QLabel("± Stock Adjustment")
+        title.setStyleSheet(
+            "color:#FFFFFF; font-size:16px; font-weight:700;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
+        )
+        sub = QLabel(self.medicine["name"])
+        sub.setStyleSheet(
+            "color:#C7D2FE; font-size:12px;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
+        )
+        h_layout.addWidget(title)
+        h_layout.addWidget(sub)
+        layout.addWidget(header)
 
-        # Medicine name
-        name_lbl = QLabel(self.medicine["name"])
-        name_lbl.setStyleSheet("font-size:14px;color:#6B7280;")
-        layout.addWidget(name_lbl)
+        # ── Body ─────────────────────────────────────────────
+        body = QWidget()
+        body.setStyleSheet("background:#FFFFFF;")
+        b_layout = QVBoxLayout(body)
+        b_layout.setContentsMargins(22, 18, 22, 20)
+        b_layout.setSpacing(12)
 
-        # Current stock display
+        # Current stock card
         stock_frame = QFrame()
-        stock_frame.setStyleSheet("background:#F5F3FF;border-radius:10px;")
+        stock_frame.setStyleSheet(
+            "background:#EEF2FF; border-radius:10px; border:1px solid #C7D2FE;"
+        )
         sf_layout = QVBoxLayout(stock_frame)
-        sf_layout.setContentsMargins(16, 16, 16, 16)
-        sf_layout.setSpacing(4)
+        sf_layout.setContentsMargins(14, 12, 14, 12)
+        sf_layout.setSpacing(2)
         stock_num = QLabel(str(self.medicine["quantity"]))
         stock_num.setObjectName("CurrentStock")
-        stock_sub = QLabel(f"Current stock ({self.medicine['unit']})")
+        stock_sub = QLabel(f"units currently in stock  ·  {self.medicine['unit']}")
         stock_sub.setObjectName("StockSub")
         sf_layout.addWidget(stock_num)
         sf_layout.addWidget(stock_sub)
-        layout.addWidget(stock_frame)
+        b_layout.addWidget(stock_frame)
 
         # Amount input
-        amt_lbl = QLabel("Amount to Add / Deduct")
+        amt_lbl = QLabel("Amount")
         amt_lbl.setObjectName("FieldLabel")
-        layout.addWidget(amt_lbl)
+        b_layout.addWidget(amt_lbl)
         self.spin_amount = QSpinBox()
         self.spin_amount.setObjectName("Input")
         self.spin_amount.setRange(1, 999999)
         self.spin_amount.setValue(1)
-        layout.addWidget(self.spin_amount)
+        b_layout.addWidget(self.spin_amount)
 
         # Reason
-        reason_lbl = QLabel("Reason (optional)")
+        reason_lbl = QLabel("Reason  (optional)")
         reason_lbl.setObjectName("FieldLabel")
-        layout.addWidget(reason_lbl)
+        b_layout.addWidget(reason_lbl)
         self.input_reason = QLineEdit()
+        self.input_reason.setObjectName("Input")
         self.input_reason.setPlaceholderText("e.g., Restock, Damaged, Return...")
-        self.input_reason.setStyleSheet(
-            "border:1.5px solid #E5E7EB;border-radius:8px;"
-            "padding:8px 12px;font-size:13px;background:#FFFFFF;"
-        )
-        layout.addWidget(self.input_reason)
+        b_layout.addWidget(self.input_reason)
 
-        # Buttons
-        btn_row = QHBoxLayout(); btn_row.setSpacing(10)
-        btn_add = QPushButton("+ Add Stock")
+        b_layout.addSpacing(4)
+
+        # Add / Deduct row
+        btn_add = QPushButton("＋  Add Stock")
         btn_add.setObjectName("BtnAdd")
+        btn_add.setMinimumHeight(44)
         btn_add.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_add.clicked.connect(lambda: self._adjust("add"))
+        b_layout.addWidget(btn_add)
 
-        btn_deduct = QPushButton("- Deduct Stock")
+        btn_deduct = QPushButton("－  Deduct Stock")
         btn_deduct.setObjectName("BtnDeduct")
+        btn_deduct.setMinimumHeight(44)
         btn_deduct.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_deduct.clicked.connect(lambda: self._adjust("deduct"))
+        b_layout.addWidget(btn_deduct)
 
         btn_cancel = QPushButton("Cancel")
         btn_cancel.setObjectName("BtnCancel")
+        btn_cancel.setMinimumHeight(38)
         btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_cancel.clicked.connect(self.reject)
+        b_layout.addWidget(btn_cancel)
 
-        btn_row.addWidget(btn_add)
-        btn_row.addWidget(btn_deduct)
-        layout.addLayout(btn_row)
-        layout.addWidget(btn_cancel)
+        layout.addWidget(body)
 
     def _adjust(self, mode):
         amount  = self.spin_amount.value()
@@ -485,108 +758,166 @@ class DispenseDialog(QDialog):
 
     def _apply_styles(self):
         self.setStyleSheet("""
-            QDialog { background: #FFFFFF; }
-            QLabel#DlgTitle { font-size: 17px; font-weight: 700; color: #1A1A2E; }
-            QLabel#FieldLabel { font-size: 13px; font-weight: 500; color: #374151; }
-            QLabel#StockInfo {
-                font-size: 13px; color: #6B7280;
-                background: #F9FAFB; border-radius: 8px; padding: 8px 12px;
+            QDialog { background: #FFFFFF; font-family: 'Segoe UI', sans-serif; }
+            QLabel#FieldLabel {
+                font-size: 12px; font-weight: 600; color: #374151;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QLabel#TotalLabel {
+                font-size: 15px; font-weight: 700; color: #D97706;
+                background: #FFFBEB; border-radius: 8px; padding: 10px 14px;
+                border: 1px solid #FDE68A;
+                font-family: 'Segoe UI', sans-serif;
             }
             QLineEdit#Input, QSpinBox#Input {
                 border: 1.5px solid #E5E7EB; border-radius: 8px;
-                padding: 9px 12px; font-size: 14px;
-                color: #1F2937; background: #FFFFFF; min-height: 40px;
+                padding: 9px 12px; font-size: 13px;
+                color: #1F2937; background: #FFFFFF; min-height: 38px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QLineEdit#Input:focus, QSpinBox#Input:focus { border-color: #F59E0B; }
+            QLineEdit#Input:focus, QSpinBox#Input:focus {
+                border-color: #F59E0B; background: #FFFDF7;
+            }
+            QSpinBox#Input::up-button, QDoubleSpinBox#Input::up-button,
+            QSpinBox#Input::down-button, QDoubleSpinBox#Input::down-button {
+                width: 18px;
+                border: none;
+                background: #F3F4F6;
+                border-radius: 4px;
+                margin: 2px 2px;
+            }
+            QSpinBox#Input::up-button:hover, QDoubleSpinBox#Input::up-button:hover,
+            QSpinBox#Input::down-button:hover, QDoubleSpinBox#Input::down-button:hover {
+                background: #E5E7EB;
+            }
+            QSpinBox#Input::up-arrow, QDoubleSpinBox#Input::up-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-bottom: 5px solid #6B7280;
+            }
+            QSpinBox#Input::down-arrow, QDoubleSpinBox#Input::down-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-top: 5px solid #6B7280;
+            }
             QPushButton#BtnDispense {
-                background: #F59E0B; color: #FFFFFF;
-                border: none; border-radius: 8px;
-                font-size: 14px; font-weight: 600; padding: 12px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #111827; border-radius: 9px;
+                font-size: 14px; font-weight: 700; padding: 13px 0px; min-height: 44px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnDispense:hover { background: #D97706; }
+            QPushButton#BtnDispense:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnDispense:pressed { background: #E5E7EB; color: #111827; }
             QPushButton#BtnCancel {
-                background: #F3F4F6; color: #374151;
-                border: none; border-radius: 8px;
-                font-size: 14px; padding: 12px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #D1D5DB; border-radius: 9px;
+                font-size: 14px; font-weight: 600; padding: 10px 0px; min-height: 38px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnCancel:hover { background: #E5E7EB; }
+            QPushButton#BtnCancel:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnCancel:pressed { background: #E5E7EB; color: #111827; }
         """)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(14)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        # Title
-        title = QLabel("💊 Dispense Medicine")
-        title.setObjectName("DlgTitle")
-        layout.addWidget(title)
-
-        # Medicine info
-        info = QLabel(
-            f"Medicine:  {self.medicine['name']}\n"
-            f"Category:  {self.medicine['category']}\n"
-            f"Available: {self.medicine['quantity']} {self.medicine['unit']}"
+        # ── Colored header strip ──────────────────────────────
+        header = QFrame()
+        header.setStyleSheet("background:#D97706; border-radius:0px;")
+        header.setFixedHeight(72)
+        h_layout = QVBoxLayout(header)
+        h_layout.setContentsMargins(22, 14, 22, 14)
+        h_layout.setSpacing(2)
+        h_title = QLabel("💊  Dispense Medicine")
+        h_title.setStyleSheet(
+            "color:#FFFFFF; font-size:16px; font-weight:700;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
         )
-        info.setObjectName("StockInfo")
-        layout.addWidget(info)
+        h_sub = QLabel(f"{self.medicine['name']}  ·  {self.medicine['quantity']} {self.medicine['unit']} available")
+        h_sub.setStyleSheet(
+            "color:#FEF3C7; font-size:12px;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
+        )
+        h_layout.addWidget(h_title)
+        h_layout.addWidget(h_sub)
+        layout.addWidget(header)
 
-        # Patient / Customer name
+        # ── Body ─────────────────────────────────────────────
+        body = QWidget()
+        body.setStyleSheet("background:#FFFFFF;")
+        b_layout = QVBoxLayout(body)
+        b_layout.setContentsMargins(22, 18, 22, 20)
+        b_layout.setSpacing(11)
+
+        # Patient name
         pt_lbl = QLabel("Patient / Customer Name *")
         pt_lbl.setObjectName("FieldLabel")
-        layout.addWidget(pt_lbl)
+        b_layout.addWidget(pt_lbl)
         self.input_patient = QLineEdit()
         self.input_patient.setObjectName("Input")
         self.input_patient.setPlaceholderText("e.g., Juan Dela Cruz")
-        layout.addWidget(self.input_patient)
+        b_layout.addWidget(self.input_patient)
 
-        # Quantity to dispense
-        qty_lbl = QLabel("Quantity to Dispense *")
+        # Quantity row
+        qty_row = QHBoxLayout(); qty_row.setSpacing(12)
+
+        qty_col = QVBoxLayout(); qty_col.setSpacing(5)
+        qty_lbl = QLabel("Quantity *")
         qty_lbl.setObjectName("FieldLabel")
-        layout.addWidget(qty_lbl)
         self.spin_qty = QSpinBox()
         self.spin_qty.setObjectName("Input")
         self.spin_qty.setRange(1, self.medicine["quantity"] or 1)
         self.spin_qty.setValue(1)
-        layout.addWidget(self.spin_qty)
+        qty_col.addWidget(qty_lbl)
+        qty_col.addWidget(self.spin_qty)
+        qty_row.addLayout(qty_col)
 
-        # Total price display
+        b_layout.addLayout(qty_row)
+
+        # Live total
         self.total_label = QLabel("Total: ₱0.00")
-        self.total_label.setStyleSheet(
-            "font-size:15px;font-weight:700;color:#4F46E5;"
-        )
+        self.total_label.setObjectName("TotalLabel")
         self.spin_qty.valueChanged.connect(self._update_total)
         self._update_total(1)
-        layout.addWidget(self.total_label)
+        b_layout.addWidget(self.total_label)
 
         # Notes
-        notes_lbl = QLabel("Notes (optional)")
+        notes_lbl = QLabel("Notes  (optional)")
         notes_lbl.setObjectName("FieldLabel")
-        layout.addWidget(notes_lbl)
+        b_layout.addWidget(notes_lbl)
         self.input_notes = QLineEdit()
         self.input_notes.setObjectName("Input")
         self.input_notes.setPlaceholderText("e.g., Prescription #12345")
-        layout.addWidget(self.input_notes)
+        b_layout.addWidget(self.input_notes)
+
+        b_layout.addSpacing(4)
 
         # Buttons
-        btn_row = QHBoxLayout(); btn_row.setSpacing(10)
-        btn_cancel = QPushButton("Cancel")
-        btn_cancel.setObjectName("BtnCancel")
-        btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_cancel.clicked.connect(self.reject)
-
         btn_dispense = QPushButton("✔  Confirm Dispense")
         btn_dispense.setObjectName("BtnDispense")
+        btn_dispense.setMinimumHeight(44)
         btn_dispense.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_dispense.clicked.connect(self._handle_dispense)
+        b_layout.addWidget(btn_dispense)
 
-        btn_row.addWidget(btn_cancel)
-        btn_row.addWidget(btn_dispense)
-        layout.addLayout(btn_row)
+        btn_cancel = QPushButton("Cancel")
+        btn_cancel.setObjectName("BtnCancel")
+        btn_cancel.setMinimumHeight(38)
+        btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_cancel.clicked.connect(self.reject)
+        b_layout.addWidget(btn_cancel)
+
+        layout.addWidget(body)
 
     def _update_total(self, qty):
         total = qty * float(self.medicine["price"])
-        self.total_label.setText(f"Total: ₱{total:.2f}")
+        self.total_label.setText(f"  Total: ₱{total:.2f}")
 
     def _handle_dispense(self):
         patient = self.input_patient.text().strip()
@@ -670,40 +1001,108 @@ class EditMedicineDialog(QDialog):
 
     def _apply_styles(self):
         self.setStyleSheet("""
-            QDialog { background-color: #FFFFFF; border-radius: 12px; }
-            QLabel#DlgTitle { font-size: 18px; font-weight: 700; color: #1A1A2E; }
-            QLabel#FieldLabel { font-size: 13px; font-weight: 500; color: #374151; }
+            QDialog { background: #FFFFFF; font-family: 'Segoe UI', sans-serif; }
+            QLabel#FieldLabel {
+                font-size: 12px; font-weight: 600; color: #374151;
+                font-family: 'Segoe UI', sans-serif;
+            }
             QLineEdit#Input, QComboBox#Input, QDateEdit#Input,
             QDoubleSpinBox#Input, QSpinBox#Input {
                 border: 1.5px solid #E5E7EB; border-radius: 8px;
-                padding: 8px 12px; font-size: 14px; color: #1F2937;
+                padding: 8px 12px; font-size: 13px; color: #1F2937;
                 background: #FFFFFF; min-height: 36px;
+                font-family: 'Segoe UI', sans-serif;
             }
             QLineEdit#Input:focus, QComboBox#Input:focus,
             QDateEdit#Input:focus, QDoubleSpinBox#Input:focus,
-            QSpinBox#Input:focus { border-color: #4F46E5; }
+            QSpinBox#Input:focus {
+                border-color: #6366F1;
+                background: #FAFAFE;
+            }
+            QSpinBox#Input::up-button, QDoubleSpinBox#Input::up-button,
+            QSpinBox#Input::down-button, QDoubleSpinBox#Input::down-button {
+                width: 18px;
+                border: none;
+                background: #F3F4F6;
+                border-radius: 4px;
+                margin: 2px 2px;
+            }
+            QSpinBox#Input::up-button:hover, QDoubleSpinBox#Input::up-button:hover,
+            QSpinBox#Input::down-button:hover, QDoubleSpinBox#Input::down-button:hover {
+                background: #E5E7EB;
+            }
+            QSpinBox#Input::up-arrow, QDoubleSpinBox#Input::up-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-bottom: 5px solid #6B7280;
+            }
+            QSpinBox#Input::down-arrow, QDoubleSpinBox#Input::down-arrow {
+                image: none;
+                width: 0; height: 0;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-top: 5px solid #6B7280;
+            }
+            QComboBox#Input::drop-down { border: none; width: 20px; }
             QPushButton#BtnSave {
-                background-color: #4F46E5; color: #FFFFFF;
-                border: none; border-radius: 8px;
-                font-size: 14px; font-weight: 600; padding: 10px 24px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #111827; border-radius: 9px;
+                font-size: 14px; font-weight: 700;
+                padding: 13px 32px; min-height: 44px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnSave:hover { background-color: #4338CA; }
+            QPushButton#BtnSave:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnSave:pressed { background: #E5E7EB; color: #111827; }
             QPushButton#BtnCancel {
-                background-color: #FFFFFF; color: #374151;
-                border: 1.5px solid #E5E7EB; border-radius: 8px;
-                font-size: 14px; padding: 10px 24px;
+                background: #FFFFFF; color: #111827;
+                border: 2px solid #D1D5DB; border-radius: 9px;
+                font-size: 14px; font-weight: 600;
+                padding: 10px 20px; min-height: 38px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnCancel:hover { background-color: #F3F4F6; }
+            QPushButton#BtnCancel:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnCancel:pressed { background: #E5E7EB; color: #111827; }
+            QFrame#Divider {
+                background: #F1F5F9;
+                max-height: 1px;
+                border: none;
+            }
         """)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        title = QLabel("Edit Medicine")
-        title.setObjectName("DlgTitle")
-        layout.addWidget(title)
+        # ── Colored header strip ──────────────────────────────
+        header = QFrame()
+        header.setStyleSheet("background:#4F46E5; border-radius:0px;")
+        header.setFixedHeight(72)
+        h_layout = QVBoxLayout(header)
+        h_layout.setContentsMargins(24, 14, 24, 14)
+        h_layout.setSpacing(2)
+        h_title = QLabel("✏  Edit Medicine")
+        h_title.setStyleSheet(
+            "color:#FFFFFF; font-size:16px; font-weight:700;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
+        )
+        h_sub = QLabel(self.medicine["name"])
+        h_sub.setStyleSheet(
+            "color:#C7D2FE; font-size:12px;"
+            " font-family:'Segoe UI', sans-serif; background:transparent;"
+        )
+        h_layout.addWidget(h_title)
+        h_layout.addWidget(h_sub)
+        layout.addWidget(header)
+
+        # ── Body ─────────────────────────────────────────────
+        body = QWidget()
+        body.setStyleSheet("background:#FFFFFF;")
+        b_layout = QVBoxLayout(body)
+        b_layout.setContentsMargins(24, 18, 24, 20)
+        b_layout.setSpacing(12)
 
         g1 = QHBoxLayout(); g1.setSpacing(14)
         g2 = QHBoxLayout(); g2.setSpacing(14)
@@ -719,16 +1118,32 @@ class EditMedicineDialog(QDialog):
         self.e_manufacturer = self._combo_field(g4, "Manufacturer *", self._manufacturers)
         self.e_batch        = self._field(g4, "Batch Number *",       QLineEdit)
 
-        layout.addLayout(g1); layout.addLayout(g2)
-        layout.addLayout(g3); layout.addLayout(g4)
+        b_layout.addLayout(g1); b_layout.addLayout(g2)
+        b_layout.addLayout(g3); b_layout.addLayout(g4)
 
-        btn_row = QHBoxLayout(); btn_row.addStretch()
-        btn_cancel = QPushButton("Cancel"); btn_cancel.setObjectName("BtnCancel")
-        btn_cancel.clicked.connect(self.reject)
-        btn_save = QPushButton("Save Changes"); btn_save.setObjectName("BtnSave")
+        # Divider
+        div = QFrame(); div.setObjectName("Divider")
+        div.setFrameShape(QFrame.Shape.HLine)
+        b_layout.addSpacing(4)
+        b_layout.addWidget(div)
+        b_layout.addSpacing(4)
+
+        # Buttons
+        btn_save = QPushButton("💾  Save Changes")
+        btn_save.setObjectName("BtnSave")
+        btn_save.setMinimumHeight(44)
+        btn_save.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_save.clicked.connect(self._handle_save)
-        btn_row.addWidget(btn_cancel); btn_row.addSpacing(8); btn_row.addWidget(btn_save)
-        layout.addLayout(btn_row)
+        b_layout.addWidget(btn_save)
+
+        btn_cancel = QPushButton("Cancel")
+        btn_cancel.setObjectName("BtnCancel")
+        btn_cancel.setMinimumHeight(38)
+        btn_cancel.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_cancel.clicked.connect(self.reject)
+        b_layout.addWidget(btn_cancel)
+
+        layout.addWidget(body)
 
     def _field(self, grid, label, widget_cls):
         wrap = QVBoxLayout(); wrap.setSpacing(5)
