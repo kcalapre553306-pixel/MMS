@@ -34,55 +34,65 @@ class DashboardView(QWidget):
 
             /* ── Sidebar ──────────────────────────────────── */
             QFrame#Sidebar {
-                background-color: #12131A;
-                border-right: 1px solid #1E1F2B;
+                background-color: #1E3A5F;
+                border-right: 1px solid #2A4A72;
             }
             QLabel#BrandLabel {
-                color: #FFFFFF;
-                font-size: 17px;
+                color: #F1F5F9;
+                font-size: 16px;
                 font-weight: 700;
-                letter-spacing: 0.8px;
+                letter-spacing: 0.4px;
                 font-family: 'Segoe UI', 'SF Pro Display', sans-serif;
             }
             QLabel#BrandSub {
-                color: #4B5065;
-                font-size: 10px;
+                color: #38BDF8;
+                font-size: 9px;
+                letter-spacing: 2.5px;
+                font-weight: 600;
+                font-family: 'Segoe UI', sans-serif;
+            }
+
+            /* ── Nav section label ────────────────────────── */
+            QLabel#NavSection {
+                color: #6B90B8;
+                font-size: 9px;
                 letter-spacing: 2px;
-                font-weight: 500;
+                font-weight: 600;
+                padding: 0px 20px 6px 20px;
                 font-family: 'Segoe UI', sans-serif;
             }
 
             /* ── Nav: idle ────────────────────────────────── */
             QPushButton#NavBtn {
-                color: #6B7280;
+                color: #A8C4DC;
                 background: transparent;
                 border: none;
                 border-radius: 8px;
                 text-align: left;
-                padding: 9px 16px;
+                padding: 10px 16px;
                 font-size: 13px;
                 font-weight: 400;
                 font-family: 'Segoe UI', sans-serif;
-                margin: 1px 10px;
+                margin: 1px 12px;
             }
             QPushButton#NavBtn:hover {
-                background-color: #1A1C28;
-                color: #C9D1E0;
+                background-color: #254E7A;
+                color: #EBF3FB;
             }
 
             /* ── Nav: active ──────────────────────────────── */
             QPushButton#NavBtnActive {
                 color: #FFFFFF;
-                background-color: #2C2F45;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                    stop:0 #0EA5E9, stop:1 #0284C7);
                 border: none;
-                border-left: 3px solid #6366F1;
                 border-radius: 8px;
                 text-align: left;
-                padding: 9px 13px;
+                padding: 10px 16px;
                 font-size: 13px;
                 font-weight: 600;
                 font-family: 'Segoe UI', sans-serif;
-                margin: 1px 10px;
+                margin: 1px 12px;
             }
 
             /* ── Topbar ───────────────────────────────────── */
@@ -156,63 +166,104 @@ class DashboardView(QWidget):
 
         # Brand block
         brand_container = QWidget()
-        brand_container.setStyleSheet("background: transparent;")
+        brand_container.setStyleSheet(
+            "background: qlineargradient(x1:0,y1:0,x2:0,y2:1,"
+            "stop:0 #1E3A5F, stop:1 #193252);"
+            "border-bottom: 1px solid #2A4A72;"
+        )
         brand_v = QVBoxLayout(brand_container)
-        brand_v.setContentsMargins(20, 24, 20, 20)
-        brand_v.setSpacing(2)
+        brand_v.setContentsMargins(20, 26, 20, 22)
+        brand_v.setSpacing(3)
 
+        # Logo row: colored pill + name
+        logo_row = QHBoxLayout()
+        logo_row.setSpacing(10)
+        pill = QLabel("\u271a")
+        pill.setFixedSize(30, 30)
+        pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pill.setStyleSheet(
+            "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+            "stop:0 #0EA5E9, stop:1 #0284C7);"
+            "border-radius: 8px; color:#FFFFFF; font-size:14px; font-weight:700;"
+            "border:none;"
+        )
         brand = QLabel("MediTrack")
         brand.setObjectName("BrandLabel")
+        logo_row.addWidget(pill)
+        logo_row.addWidget(brand)
+        logo_row.addStretch()
 
         brand_sub = QLabel("HEALTH MANAGEMENT")
         brand_sub.setObjectName("BrandSub")
 
-        brand_v.addWidget(brand)
+        brand_v.addLayout(logo_row)
         brand_v.addWidget(brand_sub)
         sb_layout.addWidget(brand_container)
 
-        # Divider
-        div = QFrame()
-        div.setFrameShape(QFrame.Shape.HLine)
-        div.setStyleSheet("color: #1E1F2B; margin: 0 16px 12px 16px;")
-        sb_layout.addWidget(div)
+        sb_layout.addSpacing(14)
 
         # Nav section label
-        nav_section = QLabel("NAVIGATION")
-        nav_section.setStyleSheet(
-            "color:#3A3D52; font-size:10px; font-weight:600; "
-            "letter-spacing:1.8px; padding: 4px 20px 8px 20px; "
-            "font-family:'Segoe UI', sans-serif;"
-        )
+        nav_section = QLabel("MENU")
+        nav_section.setObjectName("NavSection")
         sb_layout.addWidget(nav_section)
 
         self._nav_buttons = {}
         nav_items = [
-            ("dashboard", "⊞   Dashboard"),
-            ("inventory",  "⬡   View Inventory"),
-            ("add",        "⊕   Add Medicine"),
-            ("expiry",     "◷   Check Expiry"),
-            ("report",     "☰   Generate Report"),
+            ("dashboard", "Dashboard"),
+            ("inventory",  "Inventory"),
+            ("add",        "Add Medicine"),
+            ("expiry",     "Check Expiry"),
+            ("report",     "Reports"),
         ]
         for key, label in nav_items:
             btn = QPushButton(label)
             btn.setObjectName("NavBtnActive" if key == "dashboard" else "NavBtn")
             btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
             btn.clicked.connect(lambda _, k=key: self._navigate(k))
-            btn.setMinimumHeight(40)
+            btn.setMinimumHeight(42)
             sb_layout.addWidget(btn)
             self._nav_buttons[key] = btn
 
         sb_layout.addStretch()
 
-        # Sidebar footer
+        # Sidebar footer — user card
         footer = QWidget()
-        footer.setStyleSheet("background: transparent;")
-        footer_l = QVBoxLayout(footer)
-        footer_l.setContentsMargins(16, 12, 16, 20)
-        footer_lbl = QLabel("v1.0.0  ·  MediTrack")
-        footer_lbl.setStyleSheet("color:#2E3148; font-size:10px; font-family:'Segoe UI', sans-serif;")
-        footer_l.addWidget(footer_lbl)
+        footer.setStyleSheet(
+            "background: #162E4D;"
+            "border-top: 1px solid #2A4A72;"
+            "border-radius: 0px;"
+        )
+        footer_l = QHBoxLayout(footer)
+        footer_l.setContentsMargins(16, 14, 16, 14)
+        footer_l.setSpacing(10)
+
+        avatar = QLabel("A")
+        avatar.setFixedSize(32, 32)
+        avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        avatar.setStyleSheet(
+            "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+            "stop:0 #0EA5E9, stop:1 #0284C7);"
+            "border-radius: 16px; color:#FFFFFF; font-size:13px;"
+            "font-weight:700; font-family:'Segoe UI', sans-serif; border:none;"
+        )
+        footer_l.addWidget(avatar)
+
+        info_col = QVBoxLayout()
+        info_col.setSpacing(0)
+        user_lbl = QLabel("Admin")
+        user_lbl.setStyleSheet(
+            "color:#E2E8F0; font-size:12px; font-weight:600;"
+            "font-family:'Segoe UI', sans-serif;"
+        )
+        ver_lbl = QLabel("v1.0.0")
+        ver_lbl.setStyleSheet(
+            "color:#6B90B8; font-size:10px;"
+            "font-family:'Segoe UI', sans-serif;"
+        )
+        info_col.addWidget(user_lbl)
+        info_col.addWidget(ver_lbl)
+        footer_l.addLayout(info_col)
+        footer_l.addStretch()
         sb_layout.addWidget(footer)
 
         main.addWidget(sidebar)

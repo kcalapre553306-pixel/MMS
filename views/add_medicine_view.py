@@ -24,40 +24,51 @@ class AddMedicineView(QWidget):
     # ── STYLES ────────────────────────────────────────────────
     def _apply_styles(self):
         self.setStyleSheet("""
-            QWidget { background-color: #F3F4F8; }
+            /* ── Root background: soft sky gradient ── */
+            QWidget {
+                background-color: #F7F8FA;
+            }
+            QScrollArea { border: none; background: transparent; }
 
             /* ── Card ── */
             QFrame#FormCard {
                 background: #FFFFFF;
-                border-radius: 12px;
-                border: 1px solid #E5E7EB;
+                border-radius: 16px;
+                border: 1.5px solid #BDE3F7;
             }
 
             /* ── Divider ── */
             QFrame#Divider {
-                background: #F1F5F9;
-                max-height: 1px;
+                background: qlineargradient(x1:0,y1:0,x2:1,y2:0,
+                    stop:0 #BDE3F7, stop:0.5 #7EC8E3, stop:1 #BDE3F7);
+                max-height: 2px;
                 border: none;
+                border-radius: 1px;
             }
 
-            /* ── Labels ── */
+            /* ── Page title ── */
             QLabel#PageTitle {
-                font-size: 20px;
+                font-size: 22px;
                 font-weight: 700;
-                color: #18181B;
+                color: #0C4A6E;
                 font-family: 'Segoe UI', sans-serif;
+                letter-spacing: -0.3px;
             }
+
+            /* ── Section label ── */
             QLabel#SectionTitle {
-                font-size: 11px;
+                font-size: 10px;
                 font-weight: 700;
-                color: #94A3B8;
-                letter-spacing: 0.8px;
+                color: #0EA5E9;
+                letter-spacing: 2px;
                 font-family: 'Segoe UI', sans-serif;
             }
+
+            /* ── Field labels ── */
             QLabel#FieldLabel {
                 font-size: 12px;
                 font-weight: 600;
-                color: #374151;
+                color: #1E4A6B;
                 font-family: 'Segoe UI', sans-serif;
             }
 
@@ -65,11 +76,11 @@ class AddMedicineView(QWidget):
             QLineEdit#Input, QComboBox#Input,
             QDateEdit#Input, QDoubleSpinBox#Input,
             QSpinBox#Input {
-                border: 1.5px solid #E5E7EB;
+                border: 1.5px solid #BAD9F0;
                 border-radius: 8px;
-                padding: 7px 11px;
+                padding: 7px 12px;
                 font-size: 13px;
-                color: #1F2937;
+                color: #0C2D48;
                 background: #FFFFFF;
                 min-height: 36px;
                 font-family: 'Segoe UI', sans-serif;
@@ -77,100 +88,113 @@ class AddMedicineView(QWidget):
             QLineEdit#Input:focus, QComboBox#Input:focus,
             QDateEdit#Input:focus, QDoubleSpinBox#Input:focus,
             QSpinBox#Input:focus {
-                border-color: #4F46E5;
-                background: #FAFAFE;
-            }
-            QLineEdit#Input::placeholder { color: #9CA3AF; }
-
-            QComboBox#Input::drop-down  { border: none; width: 20px; }
-            QDateEdit#Input::drop-down  { border: none; width: 20px; }
-
-            /* ── Dropdown list text black ── */
-            QComboBox QAbstractItemView {
-                color: #000000;
+                border-color: #0EA5E9;
                 background: #FFFFFF;
-                selection-background-color: #E5E7EB;
-                selection-color: #000000;
+                border-width: 2px;
+            }
+            QLineEdit#Input::placeholder { color: #93C5D8; }
+
+            QComboBox#Input::drop-down { border: none; width: 20px; }
+            QDateEdit#Input::drop-down { border: none; width: 20px; }
+
+            /* ── Dropdown list ── */
+            QComboBox QAbstractItemView {
+                color: #0C2D48;
+                background: #FFFFFF;
+                selection-background-color: #BAE6FD;
+                selection-color: #0C4A6E;
                 outline: none;
+                border: 1px solid #BAD9F0;
+                border-radius: 6px;
             }
             QListView {
-                color: #000000;
+                color: #0C2D48;
                 background: #FFFFFF;
             }
 
-            /* ── Calendar all text black ── */
+            /* ── Calendar ── */
             QCalendarWidget QAbstractItemView {
                 color: #000000;
-                selection-background-color: #4F46E5;
+                selection-background-color: #0EA5E9;
                 selection-color: #FFFFFF;
             }
-            QCalendarWidget QAbstractItemView:disabled {
-                color: #9CA3AF;
-            }
-            QCalendarWidget QToolButton {
-                color: #000000;
-                font-weight: 600;
-            }
-            QCalendarWidget QSpinBox {
-                color: #000000;
-            }
+            QCalendarWidget QAbstractItemView:disabled { color: #9CA3AF; }
+            QCalendarWidget QToolButton { color: #000000; font-weight: 600; }
+            QCalendarWidget QSpinBox    { color: #000000; }
 
-            /* ── Spin arrows — small & subtle ── */
+            /* ── Spin arrows ── */
             QSpinBox#Input::up-button,   QDoubleSpinBox#Input::up-button,
             QSpinBox#Input::down-button, QDoubleSpinBox#Input::down-button {
-                width: 16px;
-                border: none;
-                background: transparent;
-                margin: 2px 2px;
+                width: 16px; border: none; background: transparent; margin: 2px 2px;
             }
             QSpinBox#Input::up-button:hover,   QDoubleSpinBox#Input::up-button:hover,
             QSpinBox#Input::down-button:hover, QDoubleSpinBox#Input::down-button:hover {
-                background: #F3F4F6;
-                border-radius: 3px;
+                background: #E0F2FE; border-radius: 3px;
             }
-            QSpinBox#Input::up-arrow,   QDoubleSpinBox#Input::up-arrow {
-                image: none;
-                width: 0; height: 0;
-                border-left:  4px solid transparent;
+            QSpinBox#Input::up-arrow, QDoubleSpinBox#Input::up-arrow {
+                image: none; width: 0; height: 0;
+                border-left: 4px solid transparent;
                 border-right: 4px solid transparent;
-                border-bottom: 4px solid #9CA3AF;
+                border-bottom: 4px solid #0EA5E9;
             }
             QSpinBox#Input::down-arrow, QDoubleSpinBox#Input::down-arrow {
-                image: none;
-                width: 0; height: 0;
-                border-left:  4px solid transparent;
+                image: none; width: 0; height: 0;
+                border-left: 4px solid transparent;
                 border-right: 4px solid transparent;
-                border-top: 4px solid #9CA3AF;
+                border-top: 4px solid #0EA5E9;
             }
 
-            /* ── Add button ── */
+            /* ── Add button — green ── */
             QPushButton#BtnAdd {
-                background: #FFFFFF;
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1,
+                    stop:0 #22C55E, stop:1 #16A34A);
                 color: #111827;
-                border: 2px solid #111827;
-                border-radius: 8px;
+                border: 2px solid #16A34A;
+                border-radius: 9px;
                 font-size: 13px;
                 font-weight: 700;
-                padding: 10px 28px;
+                padding: 10px 32px;
                 min-height: 40px;
                 font-family: 'Segoe UI', sans-serif;
+                letter-spacing: 0.3px;
             }
-            QPushButton#BtnAdd:hover   { background: #F3F4F6; }
-            QPushButton#BtnAdd:pressed { background: #E5E7EB; }
+            QPushButton#BtnAdd:hover   {
+                background: qlineargradient(x1:0,y1:0,x2:0,y2:1,
+                    stop:0 #4ADE80, stop:1 #22C55E);
+                border-color: #22C55E;
+            }
+            QPushButton#BtnAdd:pressed {
+                background: #15803D;
+                border-color: #14532D;
+            }
 
             /* ── Reset button ── */
             QPushButton#BtnReset {
                 background: #FFFFFF;
-                color: #374151;
-                border: 1.5px solid #E5E7EB;
-                border-radius: 8px;
+                color: #1E4A6B;
+                border: 1.5px solid #BAD9F0;
+                border-radius: 9px;
                 font-size: 13px;
                 font-weight: 600;
                 padding: 10px 22px;
                 min-height: 40px;
                 font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnReset:hover { background: #F9FAFB; border-color: #D1D5DB; }
+            QPushButton#BtnReset:hover {
+                background: #EBF5FB;
+                border-color: #7EC8E3;
+                color: #0C4A6E;
+            }
+
+            /* ── Scrollbar ── */
+            QScrollBar:vertical {
+                background: transparent; width: 6px; margin: 0;
+            }
+            QScrollBar::handle:vertical {
+                background: #BAD9F0; border-radius: 3px; min-height: 30px;
+            }
+            QScrollBar::add-line:vertical,
+            QScrollBar::sub-line:vertical { height: 0; }
         """)
 
     # ── UI BUILD ──────────────────────────────────────────────
@@ -181,20 +205,28 @@ class AddMedicineView(QWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background: #F3F4F8; }")
+        scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
 
         content = QWidget()
-        content.setStyleSheet("background: #F3F4F8;")
+        content.setStyleSheet("background: #F7F8FA;")
         outer = QVBoxLayout(content)
-        outer.setContentsMargins(24, 20, 24, 24)
+        outer.setContentsMargins(28, 24, 28, 28)
         outer.setSpacing(12)
         outer.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # ── Header row ────────────────────────────────────────
         header_row = QHBoxLayout()
+        title_col = QVBoxLayout()
+        title_col.setSpacing(2)
         title = QLabel("Add Medicine")
         title.setObjectName("PageTitle")
-        header_row.addWidget(title)
+        sub = QLabel("Fill in the details below to register a new medicine.")
+        sub.setStyleSheet(
+            "font-size:12px; color:#5BA4C7; font-family:'Segoe UI', sans-serif;"
+        )
+        title_col.addWidget(title)
+        title_col.addWidget(sub)
+        header_row.addLayout(title_col)
         header_row.addStretch()
         outer.addLayout(header_row)
 
@@ -202,7 +234,7 @@ class AddMedicineView(QWidget):
         card = QFrame()
         card.setObjectName("FormCard")
         card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(24, 20, 24, 28)
+        card_layout.setContentsMargins(28, 24, 28, 32)
         card_layout.setSpacing(0)
 
         # Section: Medicine Info
@@ -259,7 +291,7 @@ class AddMedicineView(QWidget):
         btn_reset.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_reset.clicked.connect(self._reset_form)
 
-        btn_add = QPushButton("Add")
+        btn_add = QPushButton("Save")
         btn_add.setObjectName("BtnAdd")
         btn_add.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
         btn_add.clicked.connect(self._handle_add)
