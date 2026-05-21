@@ -4,8 +4,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QLineEdit, QFrame, QSizePolicy, QCheckBox
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QCursor
-from PyQt6.QtSvgWidgets import QSvgWidget
+from PyQt6.QtGui import QCursor, QPixmap, QIcon
 
 
 class LoginView(QWidget):
@@ -13,8 +12,14 @@ class LoginView(QWidget):
         super().__init__()
         self.on_login = on_login
         self.on_go_signup = on_go_signup
-        self.setWindowTitle("Medicine Management System")
+        self.setWindowTitle("Medicine Monitoring System")
         self.setMinimumSize(900, 600)
+
+        # ── Window icon (top-left title bar & taskbar) ────────
+        _icon_path = os.path.join(os.path.dirname(__file__), "icons", "logo.png")
+        if os.path.exists(_icon_path):
+            self.setWindowIcon(QIcon(_icon_path))
+
         self._apply_styles()
         self._build_ui()
 
@@ -183,17 +188,17 @@ class LoginView(QWidget):
         card_layout.setContentsMargins(40, 32, 40, 40)
         card_layout.setSpacing(0)
 
-        # ── Logo ──────────────────────────────────────────────
-        logo_path = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..", "meditrack_logo.svg")
-        )
-        try:
-            logo = QSvgWidget(logo_path)
-            logo.setFixedSize(360, 120)
-            logo.setStyleSheet("background: transparent; border: none;")
-            card_layout.addWidget(logo, alignment=Qt.AlignmentFlag.AlignCenter)
-        except Exception:
-            pass
+        # ── Logo (views/icons/logo.png) ───────────────────────
+        logo_path = os.path.join(os.path.dirname(__file__), "icons", "logo.png")
+        pixmap = QPixmap(logo_path)
+        if not pixmap.isNull():
+            logo_lbl = QLabel()
+            logo_lbl.setPixmap(
+                pixmap.scaledToHeight(90, Qt.TransformationMode.SmoothTransformation)
+            )
+            logo_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            logo_lbl.setStyleSheet("background: transparent; border: none;")
+            card_layout.addWidget(logo_lbl, alignment=Qt.AlignmentFlag.AlignCenter)
 
         card_layout.addSpacing(6)
 
@@ -300,6 +305,7 @@ class LoginView(QWidget):
         line1.setStyleSheet("color: #E5E7EB;")
         divider_lbl = QLabel("New here?")
         divider_lbl.setObjectName("DividerLabel")
+        divider_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         line2 = QFrame()
         line2.setFrameShape(QFrame.Shape.HLine)
         line2.setStyleSheet("color: #E5E7EB;")

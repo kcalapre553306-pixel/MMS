@@ -15,7 +15,7 @@ class SignupView(QWidget):
         self.on_go_login  = on_go_login
         self._field_errors = {}       # attr_name -> QLabel
         self._terms_accepted = False
-        self.setWindowTitle("Medicine Management System — Create Account")
+        self.setWindowTitle("Medicine Monitoring System — Create Account")
         self.setMinimumSize(900, 680)
         self._apply_styles()
         self._build_ui()
@@ -218,7 +218,7 @@ class SignupView(QWidget):
         cl.addWidget(title)
         cl.addSpacing(5)
 
-        subtitle = QLabel("Register to access Medicine Management System")
+        subtitle = QLabel("Register to access Medicine Monitoring System")
         subtitle.setObjectName("Subtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle.setWordWrap(True)

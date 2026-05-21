@@ -1,9 +1,10 @@
+import os
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QFrame, QSizePolicy, QScrollArea, QStackedWidget
 )
 from PyQt6.QtCore import Qt, QDate
-from PyQt6.QtGui import QCursor, QFont, QFontDatabase, QPixmap
+from PyQt6.QtGui import QCursor, QFont, QFontDatabase, QPixmap, QIcon
 
 
 class DashboardView(QWidget):
@@ -12,8 +13,14 @@ class DashboardView(QWidget):
         self.username    = username
         self.on_navigate = on_navigate
         self.on_logout   = on_logout
-        self.setWindowTitle("Medicine Management System")
+        self.setWindowTitle("Medicine Monitoring System")
         self.setMinimumSize(1100, 650)
+
+        # ── Window icon ───────────────────────────────────────
+        _icon_path = os.path.join(os.path.dirname(__file__), "icons", "logo.png")
+        if os.path.exists(_icon_path):
+            self.setWindowIcon(QIcon(_icon_path))
+
         self._apply_styles()
         self._build_ui()
 
@@ -175,25 +182,38 @@ class DashboardView(QWidget):
         brand_v.setContentsMargins(20, 26, 20, 22)
         brand_v.setSpacing(3)
 
-        # Logo row: colored pill + name
+        # Logo row: custom logo.png + brand name
         logo_row = QHBoxLayout()
         logo_row.setSpacing(10)
-        pill = QLabel("\u271a")
-        pill.setFixedSize(30, 30)
-        pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        pill.setStyleSheet(
-            "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,"
-            "stop:0 #0EA5E9, stop:1 #0284C7);"
-            "border-radius: 8px; color:#FFFFFF; font-size:14px; font-weight:700;"
-            "border:none;"
-        )
+
+        _logo_path = os.path.join(os.path.dirname(__file__), "icons", "logo.png")
+        _logo_pixmap = QPixmap(_logo_path)
+        if not _logo_pixmap.isNull():
+            pill = QLabel()
+            pill.setPixmap(
+                _logo_pixmap.scaled(30, 30, Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation)
+            )
+            pill.setFixedSize(30, 30)
+            pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            pill.setStyleSheet("background: transparent; border: none;")
+        else:
+            pill = QLabel("\u271a")
+            pill.setFixedSize(30, 30)
+            pill.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            pill.setStyleSheet(
+                "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,"
+                "stop:0 #0EA5E9, stop:1 #0284C7);"
+                "border-radius: 8px; color:#FFFFFF; font-size:14px; font-weight:700; border:none;"
+            )
+
         brand = QLabel("MediTrack")
         brand.setObjectName("BrandLabel")
         logo_row.addWidget(pill)
         logo_row.addWidget(brand)
         logo_row.addStretch()
 
-        brand_sub = QLabel("HEALTH MANAGEMENT")
+        brand_sub = QLabel("MEDICINE MONITORING")
         brand_sub.setObjectName("BrandSub")
 
         brand_v.addLayout(logo_row)
@@ -237,30 +257,31 @@ class DashboardView(QWidget):
         footer_l.setContentsMargins(16, 14, 16, 14)
         footer_l.setSpacing(10)
 
-        avatar = QLabel("A")
-        avatar.setFixedSize(32, 32)
-        avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        avatar.setStyleSheet(
+        _first_letter = self.username[0].upper() if self.username else "U"
+        self.avatar_lbl = QLabel(_first_letter)
+        self.avatar_lbl.setFixedSize(32, 32)
+        self.avatar_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.avatar_lbl.setStyleSheet(
             "background: qlineargradient(x1:0,y1:0,x2:1,y2:1,"
             "stop:0 #0EA5E9, stop:1 #0284C7);"
             "border-radius: 16px; color:#FFFFFF; font-size:13px;"
             "font-weight:700; font-family:'Segoe UI', sans-serif; border:none;"
         )
-        footer_l.addWidget(avatar)
+        footer_l.addWidget(self.avatar_lbl)
 
         info_col = QVBoxLayout()
         info_col.setSpacing(0)
-        user_lbl = QLabel("Admin")
-        user_lbl.setStyleSheet(
+        self.footer_user_lbl = QLabel(self.username)
+        self.footer_user_lbl.setStyleSheet(
             "color:#E2E8F0; font-size:12px; font-weight:600;"
             "font-family:'Segoe UI', sans-serif;"
         )
-        ver_lbl = QLabel("v1.0.0")
+        ver_lbl = QLabel("Medicine Monitoring System")
         ver_lbl.setStyleSheet(
             "color:#6B90B8; font-size:10px;"
             "font-family:'Segoe UI', sans-serif;"
         )
-        info_col.addWidget(user_lbl)
+        info_col.addWidget(self.footer_user_lbl)
         info_col.addWidget(ver_lbl)
         footer_l.addLayout(info_col)
         footer_l.addStretch()
@@ -282,7 +303,7 @@ class DashboardView(QWidget):
         tb = QHBoxLayout(topbar)
         tb.setContentsMargins(24, 0, 24, 0)
 
-        top_title = QLabel("Medicine Management System")
+        top_title = QLabel("Medicine Monitoring System")
         top_title.setObjectName("TopTitle")
 
         self.welcome_label = QLabel(f"Welcome back, {self.username}")
@@ -590,6 +611,10 @@ class DashboardView(QWidget):
     def set_username(self, username: str):
         self.username = username
         self.welcome_label.setText(f"Welcome back, {username}")
+        if hasattr(self, "avatar_lbl"):
+            self.avatar_lbl.setText(username[0].upper() if username else "U")
+        if hasattr(self, "footer_user_lbl"):
+            self.footer_user_lbl.setText(username)
 
     # ── HANDLERS ─────────────────────────────────────────────
     def _navigate(self, key: str):
@@ -605,6 +630,7 @@ class DashboardView(QWidget):
 # ── Standalone preview ────────────────────────────────────────
 if __name__ == "__main__":
     import sys
+    import os
     from PyQt6.QtWidgets import QApplication
     app = QApplication(sys.argv)
     win = DashboardView(
