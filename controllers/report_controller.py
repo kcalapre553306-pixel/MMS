@@ -1,38 +1,114 @@
-from models.report_model import get_audit_log
-from controllers.inventory_controller import (
-    controller_get_dashboard_stats, controller_get_category_breakdown
-)
-from utils.csv_exporter import (
-    export_inventory_csv, export_inventory_excel, export_inventory_pdf
-)
+from database.db_connection import get_connection, close_connection
 
 
-def controller_get_report():
+def _fetch(query, params=()):
+    conn = get_connection()
+    if not conn:
+        return []
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(query, params)
+        return cursor.fetchall()
+    except Exception as e:
+        print(f"[ReportController] query error: {e}")
+        return []
+    finally:
+        close_connection(conn, cursor)
+
+
+def get_transaction_log(date_from=None, date_to=None, action_type=None):
+    clauses = []
+    params  = []
+
+    if date_from:
+        clauses.append("DATE(a.performed_at) >= %s")
+        params.append(str(date_from))
+    if date_to:
+        clauses.append("DATE(a.performed_at) <= %s")
+        params.append(str(date_to))
+    if action_type and action_type not in ("All Types", ""):
+        clauses.append("UPPER(a.action) = UPPER(%s)")
+        params.append(action_type)
+
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+
+    # When a medicine is deleted, medicine_id becomes NULL (ON DELETE SET NULL).
+    # We fall back to extracting the name from the changes text column.
+    sql = f"""
+        SELECT
+            a.id,
+            a.action,
+            COALESCE(
+                m.name,
+                CASE
+                    WHEN a.changes LIKE 'Added medicine: %'
+                        THEN SUBSTRING(a.changes, LENGTH('Added medicine: ') + 1)
+                    WHEN a.changes LIKE 'Updated medicine: %'
+                        THEN SUBSTRING(a.changes, LENGTH('Updated medicine: ') + 1)
+                    WHEN a.changes LIKE 'Deleted medicine id: %'
+                        THEN CONCAT('(deleted id: ',
+                              SUBSTRING(a.changes, LENGTH('Deleted medicine id: ') + 1), ')')
+                    ELSE a.changes
+                END
+            )                   AS medicine,
+            a.changes           AS notes,
+            u.username          AS performed_by,
+            a.performed_at
+        FROM audit_log a
+        LEFT JOIN medicine m ON m.id = a.medicine_id
+        LEFT JOIN user     u ON u.id = a.user_id
+        {where}
+        ORDER BY a.performed_at DESC
+        LIMIT 500
     """
-    Aggregate all data needed for the report page.
-    Returns a single dict with stats, breakdown, and audit log.
-    """
+    return _fetch(sql, params)
+
+
+def get_summary_stats(date_from=None, date_to=None):
+    params_date = []
+    date_clause = ""
+    if date_from and date_to:
+        date_clause = "AND DATE(performed_at) BETWEEN %s AND %s"
+        params_date = [str(date_from), str(date_to)]
+
+    def count_action(action):
+        rows = _fetch(
+            f"SELECT COUNT(*) AS c FROM audit_log WHERE UPPER(action)=UPPER(%s) {date_clause}",
+            [action] + params_date
+        )
+        return int(rows[0]["c"]) if rows else 0
+
+    rows = _fetch("SELECT COUNT(*) AS c FROM medicine")
+    total_meds = int(rows[0]["c"]) if rows else 0
+
     return {
-        'stats':     controller_get_dashboard_stats(),
-        'breakdown': controller_get_category_breakdown(),
-        'audit_log': get_audit_log(limit=50),
+        "total_meds": total_meds,
+        "added":      count_action("ADD"),
+        "updated":    count_action("UPDATE"),
+        "deleted":    count_action("DELETE"),
+        "dispensed":  count_action("DISPENSE"),
+        "stocked":    count_action("STOCK"),
     }
 
 
-def controller_export_csv(filepath=None):
-    """Export inventory to CSV. Returns filepath or None."""
-    return export_inventory_csv(filepath)
+def get_action_types():
+    rows = _fetch("SELECT DISTINCT action FROM audit_log ORDER BY action")
+    return ["All Types"] + [r["action"] for r in rows]
 
 
-def controller_export_excel(filepath=None):
-    """Export inventory to Excel-compatible HTML (.xls). Returns filepath or None."""
-    return export_inventory_excel(filepath)
-
-
-def controller_export_pdf(filepath=None):
-    """Export inventory to PDF. Returns filepath or None."""
-    return export_inventory_pdf(filepath)
-
-
-def controller_get_audit_log(limit=100):
-    return get_audit_log(limit)
+def get_top_dispensed(date_from=None, date_to=None, limit=10):
+    params = []
+    date_clause = ""
+    if date_from and date_to:
+        date_clause = "AND DATE(a.performed_at) BETWEEN %s AND %s"
+        params = [str(date_from), str(date_to)]
+    sql = f"""
+        SELECT m.name, COUNT(*) AS total_dispensed
+        FROM audit_log a
+        JOIN medicine m ON m.id = a.medicine_id
+        WHERE a.action = 'DISPENSE' {date_clause}
+        GROUP BY m.id, m.name
+        ORDER BY total_dispensed DESC
+        LIMIT {limit}
+    """
+    return _fetch(sql, params)

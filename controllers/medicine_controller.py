@@ -148,13 +148,20 @@ class MedicineController:
         conn = get_connection()
         if not conn:
             return {"error": "Database connection failed."}
-        cursor = conn.cursor()
+        cursor = conn.cursor(dictionary=True)
         try:
-            if user_id:
-                MedicineController._log_audit(conn, user_id, medicine_id,
-                                               "DELETE", f"Deleted medicine id: {medicine_id}")
+            # Fetch name BEFORE deleting so audit log has it
+            cursor.execute("SELECT name FROM medicine WHERE id = %s", (medicine_id,))
+            row = cursor.fetchone()
+            med_name = row["name"] if row else f"id:{medicine_id}"
+
             cursor.execute("DELETE FROM medicine WHERE id = %s", (medicine_id,))
             conn.commit()
+
+            if user_id:
+                # Use None for medicine_id — FK is gone after delete, would cause constraint error
+                MedicineController._log_audit(conn, user_id, None,
+                                               "DELETE", f"Deleted medicine: {med_name}")
             return {"success": True}
         except Exception as e:
             conn.rollback()

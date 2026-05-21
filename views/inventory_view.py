@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QRadioButton,
     QSizePolicy, QTextEdit
 )
-from PyQt6.QtCore import Qt, QDate
+from PyQt6.QtCore import Qt, QDate, QTimer
 from PyQt6.QtGui import QColor, QFont, QCursor
 from controllers.medicine_controller import MedicineController
 
@@ -172,6 +172,45 @@ class InventoryView(QWidget):
                 border-radius: 10px;
                 padding: 3px 10px;
             }
+            QLineEdit#SearchInput {
+                background: #FFFFFF;
+                border: 1.5px solid #E5E7EB;
+                border-radius: 8px;
+                padding: 6px 12px;
+                font-size: 13px;
+                color: #1E293B;
+                font-family: 'Segoe UI', sans-serif;
+                min-width: 220px;
+            }
+            QLineEdit#SearchInput:focus {
+                border-color: #A5B4FC;
+            }
+            QComboBox#FilterCombo {
+                background: #FFFFFF;
+                border: 1.5px solid #E5E7EB;
+                border-radius: 8px;
+                padding: 6px 10px;
+                font-size: 13px;
+                color: #1E293B;
+                font-family: 'Segoe UI', sans-serif;
+                min-width: 130px;
+            }
+            QComboBox#FilterCombo:focus {
+                border-color: #A5B4FC;
+            }
+            QComboBox#FilterCombo::drop-down {
+                border: none; width: 20px;
+            }
+            QComboBox#FilterCombo QAbstractItemView {
+                background: #FFFFFF;
+                color: #111827;
+                selection-background-color: #EEF2FF;
+                selection-color: #111827;
+                border: 1px solid #E5E7EB;
+                border-radius: 8px;
+                padding: 4px;
+                outline: none;
+            }
             QLabel#LowStockWarning {
                 background: #FFFBEB;
                 color: #92400E;
@@ -181,6 +220,24 @@ class InventoryView(QWidget):
                 font-size: 12px;
                 font-weight: 500;
             }
+
+            QMessageBox {
+                background-color: #FFFFFF;
+            }
+            QMessageBox QLabel {
+                color: #111827;
+                font-size: 13px;
+                font-family: 'Segoe UI', sans-serif;
+                background: transparent;
+            }
+            QMessageBox QPushButton {
+                background: #4F46E5; color: #FFFFFF;
+                border: none; border-radius: 7px;
+                font-size: 12px; font-weight: 600;
+                padding: 6px 20px; min-width: 70px;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QMessageBox QPushButton:hover { background: #4338CA; }
         """)
 
     # ── UI BUILD ──────────────────────────────────────────────
@@ -211,6 +268,38 @@ class InventoryView(QWidget):
         self.low_stock_banner.setObjectName("LowStockWarning")
         self.low_stock_banner.setVisible(False)
         root.addWidget(self.low_stock_banner)
+
+        # ── Search / filter bar ──────────────────────────────
+        search_row = QHBoxLayout()
+        search_row.setSpacing(8)
+
+        self.search_input = QLineEdit()
+        self.search_input.setObjectName("SearchInput")
+        self.search_input.setPlaceholderText("Search by name, manufacturer, or batch...")
+        self.search_input.setClearButtonEnabled(True)
+
+        self.filter_category = QComboBox()
+        self.filter_category.setObjectName("FilterCombo")
+        self.filter_category.addItem("All Categories", None)
+
+        self.filter_status = QComboBox()
+        self.filter_status.setObjectName("FilterCombo")
+        for s in ["All Statuses", "Good", "Expiring Soon", "Low Stock", "Expired"]:
+            self.filter_status.addItem(s)
+
+        search_row.addWidget(self.search_input, 3)
+        search_row.addWidget(self.filter_category, 1)
+        search_row.addWidget(self.filter_status, 1)
+        root.addLayout(search_row)
+
+        # debounce timer
+        self._search_timer = QTimer()
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(250)
+        self._search_timer.timeout.connect(self._apply_filter)
+        self.search_input.textChanged.connect(lambda: self._search_timer.start())
+        self.filter_category.currentIndexChanged.connect(self._apply_filter)
+        self.filter_status.currentIndexChanged.connect(self._apply_filter)
 
         # Table card
         card = QFrame()
@@ -322,6 +411,24 @@ class InventoryView(QWidget):
     def load_data(self):
         medicines = MedicineController.get_all_medicines()
         self._medicines = medicines  # store for toolbar actions
+
+        # Populate category filter (keep current selection)
+        current_cat = self.filter_category.currentData()
+        self.filter_category.blockSignals(True)
+        self.filter_category.clear()
+        self.filter_category.addItem("All Categories", None)
+        seen = set()
+        for m in medicines:
+            cat = m.get("category", "")
+            if cat and cat not in seen:
+                seen.add(cat)
+                self.filter_category.addItem(cat, cat)
+        # restore selection
+        for i in range(self.filter_category.count()):
+            if self.filter_category.itemData(i) == current_cat:
+                self.filter_category.setCurrentIndex(i)
+                break
+        self.filter_category.blockSignals(False)
         self.table.setRowCount(0)
         self.count_label.setText(f"{len(medicines)} medicine{'s' if len(medicines)!=1 else ''}")
 
@@ -406,6 +513,49 @@ class InventoryView(QWidget):
             self.table.setCellWidget(row_idx, 8, badge_widget)
 
             self.table.setRowHeight(row_idx, 46)
+
+    # ── FILTER ───────────────────────────────────────────────
+    def _apply_filter(self):
+        keyword  = self.search_input.text().strip().lower()
+        cat      = self.filter_category.currentData()       # None = all
+        status_f = self.filter_status.currentText()
+
+        if not hasattr(self, '_medicines'):
+            return
+
+        for row in range(self.table.rowCount()):
+            med = self._medicines[row] if row < len(self._medicines) else None
+            if med is None:
+                self.table.setRowHidden(row, False)
+                continue
+
+            # keyword match
+            if keyword:
+                haystack = " ".join([
+                    str(med.get("name", "")),
+                    str(med.get("manufacturer", "")),
+                    str(med.get("batch_number", "")),
+                ]).lower()
+                if keyword not in haystack:
+                    self.table.setRowHidden(row, True)
+                    continue
+
+            # category match
+            if cat and med.get("category", "") != cat:
+                self.table.setRowHidden(row, True)
+                continue
+
+            # status match
+            if status_f != "All Statuses":
+                expiry    = med["expiry_date"]
+                qty       = med["quantity"]
+                threshold = med.get("low_stock_threshold", 10)
+                row_status, _ = self._get_status(expiry, qty, threshold)
+                if row_status != status_f:
+                    self.table.setRowHidden(row, True)
+                    continue
+
+            self.table.setRowHidden(row, False)
 
     # ── HELPERS ───────────────────────────────────────────────
     def _set_item(self, row, col, text, bold=False, row_bg=None, fg=None):
@@ -1069,6 +1219,24 @@ class EditMedicineDialog(QDialog):
                 max-height: 1px;
                 border: none;
             }
+
+            QMessageBox {
+                background-color: #FFFFFF;
+            }
+            QMessageBox QLabel {
+                color: #111827;
+                font-size: 13px;
+                font-family: 'Segoe UI', sans-serif;
+                background: transparent;
+            }
+            QMessageBox QPushButton {
+                background: #4F46E5; color: #FFFFFF;
+                border: none; border-radius: 7px;
+                font-size: 12px; font-weight: 600;
+                padding: 6px 20px; min-width: 70px;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QMessageBox QPushButton:hover { background: #4338CA; }
         """)
 
     def _build_ui(self):

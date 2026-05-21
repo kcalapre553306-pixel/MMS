@@ -191,7 +191,6 @@ class DashboardView(QWidget):
             ("dashboard", "⊞   Dashboard"),
             ("inventory",  "⬡   View Inventory"),
             ("add",        "⊕   Add Medicine"),
-            ("search",     "⌕   Search Medicine"),
             ("expiry",     "◷   Check Expiry"),
             ("report",     "☰   Generate Report"),
         ]
@@ -443,7 +442,7 @@ class DashboardView(QWidget):
 
         action_items = [
             ("+ Add New Medicine", "add", True),
-            ("Search Medicine",    "search", False),
+            ("View Inventory",     "inventory", False),
             ("Generate Report",    "report", False),
         ]
         for label, key, primary in action_items:

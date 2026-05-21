@@ -1,755 +1,751 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QFrame, QTableWidget, QTableWidgetItem,
-    QHeaderView, QProgressBar, QAbstractItemView,
-    QFileDialog, QMessageBox, QSizePolicy, QScrollArea,
-    QLineEdit, QComboBox, QDateEdit, QSplitter
+    QHeaderView, QAbstractItemView, QComboBox, QDateEdit,
+    QMessageBox, QFileDialog, QStackedWidget, QSizePolicy
 )
-from PyQt6.QtCore import Qt, QDate
-from PyQt6.QtGui import QColor, QCursor, QFont
-
-import matplotlib
-matplotlib.use("QtAgg")
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.figure import Figure
-import matplotlib.pyplot as plt
-import math
-
+from PyQt6.QtCore import Qt, QDate, QTimer
+from PyQt6.QtGui import QColor, QCursor
 from controllers.report_controller import (
-    controller_get_report,
-    controller_export_csv,
-    controller_export_excel,
-    controller_export_pdf,
+    get_transaction_log, get_summary_stats,
+    get_action_types, get_top_dispensed
 )
-from utils.helpers import format_currency, format_date
+from datetime import datetime
 
 
-class ChartCanvas(FigureCanvas):
-    def __init__(self, width=4, height=2.4, dpi=90):
-        self.fig = Figure(figsize=(width, height), dpi=dpi, facecolor="#FFFFFF")
-        super().__init__(self.fig)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setContentsMargins(0, 0, 0, 0)
+# ── PDF export (reuses reportlab like csv_exporter.py) ────────
 
+def export_report_pdf(path, title, headers, rows, summary=None):
+    try:
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib import colors
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import cm
+        from reportlab.platypus import (SimpleDocTemplate, Table, TableStyle,
+                                        Paragraph, Spacer, HRFlowable)
+        from reportlab.lib.enums import TA_LEFT, TA_CENTER
+
+        doc = SimpleDocTemplate(path, pagesize=landscape(A4),
+                                leftMargin=1.5*cm, rightMargin=1.5*cm,
+                                topMargin=1.5*cm, bottomMargin=1.5*cm)
+        styles = getSampleStyleSheet()
+        story  = []
+
+        # Title
+        story.append(Paragraph(f"<b>{title}</b>",
+            ParagraphStyle("T", fontSize=16, spaceAfter=4,
+                           textColor=colors.HexColor("#18181B"))))
+        story.append(Paragraph(
+            f"Generated: {datetime.now().strftime('%B %d, %Y  %H:%M')}",
+            ParagraphStyle("S", fontSize=9, spaceAfter=10, textColor=colors.grey)))
+        story.append(HRFlowable(width="100%", thickness=1,
+                                color=colors.HexColor("#E5E7EB"), spaceAfter=10))
+
+        # Summary cards row
+        if summary:
+            sum_data = [[
+                Paragraph(f"<b>{k}</b><br/><font size=13><b>{v}</b></font>",
+                          ParagraphStyle("SC", fontSize=9, alignment=TA_CENTER))
+                for k, v in summary.items()
+            ]]
+            col_w = [4*cm] * len(summary)
+            sum_tbl = Table(sum_data, colWidths=col_w)
+            sum_tbl.setStyle(TableStyle([
+                ("BACKGROUND",    (0,0),(-1,-1), colors.HexColor("#F8FAFC")),
+                ("BOX",           (0,0),(-1,-1), 0.5, colors.HexColor("#E5E7EB")),
+                ("INNERGRID",     (0,0),(-1,-1), 0.5, colors.HexColor("#E5E7EB")),
+                ("ALIGN",         (0,0),(-1,-1), "CENTER"),
+                ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+                ("TOPPADDING",    (0,0),(-1,-1), 10),
+                ("BOTTOMPADDING", (0,0),(-1,-1), 10),
+            ]))
+            story.append(sum_tbl)
+            story.append(Spacer(1, 14))
+
+        # Data table
+        page_w = landscape(A4)[0] - 3*cm
+        col_w  = [page_w / len(headers)] * len(headers)
+
+        hdr_style  = ParagraphStyle("H", fontSize=8, textColor=colors.white,
+                                    fontName="Helvetica-Bold", alignment=TA_CENTER)
+        cell_style = ParagraphStyle("C", fontSize=8,
+                                    textColor=colors.HexColor("#1E293B"))
+
+        tbl_data = [[Paragraph(h, hdr_style) for h in headers]]
+        for r in rows:
+            tbl_data.append([
+                Paragraph(str(c) if c is not None else "—", cell_style) for c in r
+            ])
+
+        tbl = Table(tbl_data, colWidths=col_w, repeatRows=1)
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND",    (0,0),(-1,0),  colors.HexColor("#4F46E5")),
+            ("ROWBACKGROUNDS",(0,1),(-1,-1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("ALIGN",         (0,0),(-1,-1), "LEFT"),
+            ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+            ("TOPPADDING",    (0,0),(-1,-1), 6),
+            ("BOTTOMPADDING", (0,0),(-1,-1), 6),
+            ("LEFTPADDING",   (0,0),(-1,-1), 6),
+            ("GRID",          (0,0),(-1,-1), 0.25, colors.HexColor("#E5E7EB")),
+        ]))
+        story.append(tbl)
+        doc.build(story)
+        return True, None
+
+    except ImportError:
+        return False, "reportlab not installed.\nRun: py -m pip install reportlab"
+    except Exception as e:
+        return False, str(e)
+
+
+# ── Main View ─────────────────────────────────────────────────
 
 class ReportView(QWidget):
     def __init__(self, user_id=None):
         super().__init__()
-        self.user_id = user_id
-        self._all_audit = []
+        self.user_id      = user_id
+        self._tab_idx     = 0
+        self._log_rows    = []   # full data cache
+        self._disp_rows   = []
+        self._page_log    = 0
+        self._page_disp   = 0
+        self._page_size   = 15
         self._apply_styles()
         self._build_ui()
-        self._load_report()
+        self._load()
 
     # ── STYLES ────────────────────────────────────────────────
     def _apply_styles(self):
         self.setStyleSheet("""
-            QWidget { background-color: #F3F4F8; font-size: 13px; }
+            QWidget { background-color: #F3F4F8; }
 
-            QFrame#SummaryCard, QFrame#BreakdownCard,
-            QFrame#AuditCard,  QFrame#ChartCard,
-            QFrame#StatCard {
-                background-color: #FFFFFF;
-                border-radius: 10px;
+            QTableWidget {
+                background: #FFFFFF; border: none; font-size: 13px;
+                outline: none; selection-background-color: #EEF2FF;
+                border-radius: 12px; gridline-color: transparent;
             }
-            QFrame#StatCardAlert {
-                background-color: #FEF2F2;
-                border-radius: 10px;
-                border: 1px solid #FECACA;
+            QTableWidget::item {
+                padding: 0px 12px; color: #1E293B;
+                border-bottom: 1px solid #F1F5F9;
             }
-            QFrame#StatCardWarn {
-                background-color: #FFFBEB;
-                border-radius: 10px;
-                border: 1px solid #FDE68A;
-            }
-            QFrame#FilterBar {
-                background-color: #FFFFFF;
-                border-radius: 8px;
+            QTableWidget::item:selected { background-color: #EEF2FF; color: #111827; }
+            QTableWidget::item:hover    { background-color: #F8FAFC; }
+
+            QHeaderView::section {
+                background-color: #F8FAFC; color: #64748B;
+                font-size: 10px; font-weight: 700; letter-spacing: 0.6px;
+                padding: 10px 12px; border: none;
+                border-bottom: 2px solid #E5E7EB;
+                font-family: 'Segoe UI', sans-serif;
             }
 
             QLabel#PageTitle {
-                font-size: 18px;
-                font-weight: 700;
-                color: #1A1A2E;
+                font-size: 20px; font-weight: 700; color: #18181B;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QLabel#PageSubtitle {
-                font-size: 12px;
-                color: #6B7280;
+            QLabel#CountLabel {
+                font-size: 12px; color: #6B7280;
+                background: #F3F4F6; border-radius: 10px; padding: 3px 10px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QLabel#SectionTitle {
-                font-size: 13px;
-                font-weight: 600;
-                color: #374151;
+            QLabel#FilterLabel {
+                font-size: 12px; color: #6B7280;
+                font-family: 'Segoe UI', sans-serif; background: transparent;
             }
-            QLabel#StatKey      { font-size: 11px; color: #6B7280; }
-            QLabel#StatKeyAlert { font-size: 11px; color: #DC2626; }
-            QLabel#StatKeyWarn  { font-size: 11px; color: #D97706; }
-            QLabel#StatVal      { font-size: 12px; font-weight: 600; color: #1F2937; }
-            QLabel#StatValBig   { font-size: 20px; font-weight: 700; color: #4F46E5; }
-            QLabel#StatValAlert { font-size: 20px; font-weight: 700; color: #EF4444; }
-            QLabel#StatValWarn  { font-size: 20px; font-weight: 700; color: #F59E0B; }
-            QLabel#CatLabel     { font-size: 12px; color: #374151; }
-            QLabel#CatCount     {
-                font-size: 12px; font-weight: 600;
-                color: #4F46E5; min-width: 28px;
+
+            QPushButton#BtnTab {
+                background: #F3F4F6; color: #111827; border: 1.5px solid #D1D5DB;
+                border-radius: 8px; font-size: 13px; font-weight: 600;
+                padding: 7px 16px; font-family: 'Segoe UI', sans-serif;
             }
+            QPushButton#BtnTab:hover { background: #E5E7EB; color: #111827; }
+            QPushButton#BtnTabActive {
+                background: #EEF2FF; color: #111827; border: 2px solid #4F46E5;
+                border-radius: 8px; font-size: 13px; font-weight: 700;
+                padding: 7px 16px; font-family: 'Segoe UI', sans-serif;
+            }
+            QPushButton#BtnTabActive:hover { background: #E0E7FF; color: #111827; }
 
             QPushButton#BtnExport {
-                background-color: #EEF2FF; color: #1F2937;
-                border: 1.5px solid #4F46E5; border-radius: 6px;
-                font-size: 11px; font-weight: 600;
-                padding: 4px 10px;
+                background: #4F46E5; color: #FFFFFF; border: none;
+                border-radius: 7px; font-size: 12px; font-weight: 600;
+                padding: 7px 18px; font-family: 'Segoe UI', sans-serif;
             }
-
-            QPushButton#BtnExportGreen {
-                background-color: #ECFDF5; color: #1F2937;
-                border: 1.5px solid #059669; border-radius: 6px;
-                font-size: 11px; font-weight: 600;
-                padding: 4px 10px;
-            }
-
-            QPushButton#BtnExportRed {
-                background-color: #FEF2F2; color: #1F2937;
-                border: 1.5px solid #DC2626; border-radius: 6px;
-                font-size: 11px; font-weight: 600;
-                padding: 4px 10px;
-            }
+            QPushButton#BtnExport:hover { background: #4338CA; }
 
             QPushButton#BtnRefresh {
-                background-color: #FFFFFF; color: #374151;
-                border: 1px solid #E5E7EB; border-radius: 6px;
-                font-size: 11px; padding: 4px 10px;
+                background: #FFFFFF; color: #4F46E5;
+                border: 1px solid #C7D2FE; border-radius: 7px;
+                font-size: 12px; font-weight: 600; padding: 6px 16px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QPushButton#BtnRefresh:hover { background-color: #F3F4F6; }
+            QPushButton#BtnRefresh:hover { background: #EEF2FF; }
 
-            QPushButton#BtnClearFilter {
-                background-color: #FFFFFF; color: #6B7280;
-                border: 1px solid #E5E7EB; border-radius: 6px;
-                font-size: 12px; padding: 5px 10px; min-height: 30px;
+            QDateEdit#DateFilter, QComboBox#TypeFilter {
+                background: #FFFFFF; border: 1.5px solid #E5E7EB;
+                border-radius: 8px; padding: 5px 10px; font-size: 12px;
+                color: #1E293B; font-family: 'Segoe UI', sans-serif;
+                min-width: 120px;
             }
-            QPushButton#BtnClearFilter:hover { background-color: #F3F4F6; }
+            QDateEdit#DateFilter:focus, QComboBox#TypeFilter:focus {
+                border-color: #A5B4FC;
+            }
+            QComboBox#TypeFilter::drop-down { border: none; width: 20px; }
+            QComboBox#TypeFilter QAbstractItemView {
+                background: #FFFFFF; color: #111827;
+                selection-background-color: #EEF2FF;
+                border: 1px solid #E5E7EB; border-radius: 8px; outline: none;
+            }
 
-            QProgressBar {
-                border: none; border-radius: 3px;
-                background: #F3F4F6; height: 6px; text-align: right;
+            QMessageBox {
+                background-color: #FFFFFF;
             }
-            QProgressBar::chunk { background: #4F46E5; border-radius: 3px; }
+            QMessageBox QLabel {
+                color: #111827;
+                font-size: 13px;
+                font-family: 'Segoe UI', sans-serif;
+                background: transparent;
+            }
+            QMessageBox QPushButton {
+                background: #4F46E5; color: #FFFFFF;
+                border: none; border-radius: 7px;
+                font-size: 12px; font-weight: 600;
+                padding: 6px 20px; min-width: 70px;
+                font-family: 'Segoe UI', sans-serif;
+            }
+            QMessageBox QPushButton:hover { background: #4338CA; }
 
-            QTableWidget {
-                background: #FFFFFF; border: none;
-                font-size: 12px; gridline-color: #F3F4F6;
+            QCalendarWidget QWidget {
+                background-color: #FFFFFF; color: #111827;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QTableWidget::item { padding: 8px 14px; color: #374151; }
-            QTableWidget::item:selected {
-                background-color: transparent; color: #374151;
+            QCalendarWidget QAbstractItemView {
+                background-color: #FFFFFF; color: #111827;
+                selection-background-color: #4F46E5;
+                selection-color: #FFFFFF;
+                font-size: 12px;
             }
-            QTableWidget::item:hover { background-color: transparent; }
-            QHeaderView::section {
-                background-color: #F9FAFB; color: #6B7280;
-                font-size: 11px; font-weight: 600;
-                padding: 7px 10px; border: none;
+            QCalendarWidget QAbstractItemView:disabled { color: #9CA3AF; }
+            QCalendarWidget QToolButton {
+                background: #FFFFFF; color: #111827;
+                border: none; border-radius: 4px;
+                font-size: 13px; font-weight: 600; padding: 4px 8px;
+            }
+            QCalendarWidget QToolButton:hover { background: #EEF2FF; color: #111827; }
+            QCalendarWidget QToolButton::menu-indicator { image: none; }
+            QCalendarWidget QSpinBox {
+                color: #111827; background: #FFFFFF;
+                border: 1px solid #E5E7EB; border-radius: 4px;
+                font-size: 12px;
+            }
+            QCalendarWidget QWidget#qt_calendar_navigationbar {
+                background: #F8FAFC;
                 border-bottom: 1px solid #E5E7EB;
             }
 
-            QLineEdit#SearchInput {
-                border: 1px solid #E5E7EB;
-                border-radius: 6px;
-                padding: 5px 10px;
-                font-size: 12px;
-                color: #1F2937;
-                background: #FFFFFF;
-                min-height: 30px;
-            }
-            QLineEdit#SearchInput:focus { border-color: #4F46E5; }
-
-            QComboBox#FilterCombo {
-                border: 1px solid #E5E7EB;
-                border-radius: 6px;
-                padding: 4px 8px;
-                font-size: 12px;
+            QPushButton#BtnPage, QPushButton#BtnPageActive {
                 color: #111827;
-                background: #FFFFFF;
-                min-height: 30px;
-                min-width: 110px;
+                border-radius: 6px; font-size: 12px; font-weight: 600;
+                padding: 4px 10px; min-width: 32px; min-height: 28px;
+                font-family: 'Segoe UI', sans-serif;
             }
-            QComboBox#FilterCombo:focus { border-color: #4F46E5; }
-            QComboBox#FilterCombo::drop-down { border: none; }
-
-            QDateEdit#DateInput {
-                border: 1px solid #E5E7EB;
-                border-radius: 6px;
-                padding: 4px 8px;
-                font-size: 12px;
-                color: #111827;
-                background: #FFFFFF;
-                min-height: 30px;
+            QPushButton#BtnPage {
+                background: #FFFFFF; border: 1px solid #D1D5DB;
             }
-            QDateEdit#DateInput:focus { border-color: #4F46E5; }
-            QDateEdit#DateInput::drop-down { border: none; }
-
-            /* Calendar black text */
-            QCalendarWidget QAbstractItemView {
-                color: #000000;
-                background: #FFFFFF;
-                selection-background-color: #4F46E5;
-                selection-color: #FFFFFF;
+            QPushButton#BtnPage:hover   { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnPage:pressed { background: #F3F4F6; color: #111827; }
+            QPushButton#BtnPageActive {
+                background: #EEF2FF; border: 2px solid #4F46E5; font-weight: 700;
             }
-            QCalendarWidget QAbstractItemView:disabled { color: #9CA3AF; }
-            QCalendarWidget QToolButton { color: #000000; font-weight: 600; }
-            QCalendarWidget QSpinBox { color: #000000; }
-            QCalendarWidget QWidget#qt_calendar_navigationbar { background: #F3F4F8; }
-
-            /* Combo dropdown black text */
-            QComboBox QAbstractItemView {
-                color: #000000;
-                background: #FFFFFF;
-                selection-background-color: #E5E7EB;
-                selection-color: #000000;
-            }
-            QListView { color: #000000; background: #FFFFFF; }
-
-            QScrollArea { border: none; }
-            QScrollBar:vertical {
-                width: 6px; background: transparent;
-            }
-            QScrollBar::handle:vertical {
-                background: #D1D5DB; border-radius: 3px; min-height: 20px;
+            QPushButton#BtnPageActive:hover   { background: #E0E7FF; color: #111827; }
+            QPushButton#BtnPageActive:pressed { background: #E0E7FF; color: #111827; }
+            QLabel#PageInfo {
+                font-size: 12px; color: #6B7280;
+                font-family: 'Segoe UI', sans-serif; background: transparent;
             }
         """)
 
     # ── UI BUILD ──────────────────────────────────────────────
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
+        root.setContentsMargins(24, 20, 24, 20)
+        root.setSpacing(10)
 
-        # ── Header bar (fixed, not scrollable) ───────────────
-        header_bar = QWidget()
-        header_bar.setStyleSheet("background:#FFFFFF; border-bottom:1px solid #E5E7EB;")
-        header_bar.setFixedHeight(80)
-        hb_layout = QHBoxLayout(header_bar)
-        hb_layout.setContentsMargins(20, 12, 20, 12)
-        hb_layout.setSpacing(8)
-
-        title_col = QVBoxLayout()
-        title_col.setSpacing(1)
+        # Header
+        hdr = QHBoxLayout()
         title = QLabel("Generate Report")
         title.setObjectName("PageTitle")
-        subtitle = QLabel("Overview of inventory, activity, and stock health")
-        subtitle.setObjectName("PageSubtitle")
-        title_col.addWidget(title)
-        title_col.addWidget(subtitle)
+        self.count_label = QLabel("—")
+        self.count_label.setObjectName("CountLabel")
 
-        btn_refresh = QPushButton("⟳ Refresh")
+        btn_refresh = QPushButton("Refresh")
         btn_refresh.setObjectName("BtnRefresh")
-        btn_refresh.setFixedSize(90, 28)
         btn_refresh.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_refresh.clicked.connect(self._load_report)
+        btn_refresh.clicked.connect(self._load)
 
-        btn_csv = QPushButton("↓ CSV")
-        btn_csv.setObjectName("BtnExport")
-        btn_csv.setFixedSize(70, 28)
-        btn_csv.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_csv.clicked.connect(self._handle_export)
+        btn_export = QPushButton("Export PDF")
+        btn_export.setObjectName("BtnExport")
+        btn_export.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        btn_export.clicked.connect(self._export_pdf)
 
-        btn_xls = QPushButton("↓ Excel")
-        btn_xls.setObjectName("BtnExportGreen")
-        btn_xls.setFixedSize(75, 28)
-        btn_xls.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_xls.clicked.connect(self._handle_export_excel)
+        hdr.addWidget(title)
+        hdr.addSpacing(10)
+        hdr.addWidget(self.count_label)
+        hdr.addStretch()
+        hdr.addWidget(btn_refresh)
+        hdr.addSpacing(8)
+        hdr.addWidget(btn_export)
+        root.addLayout(hdr)
 
-        btn_pdf = QPushButton("↓ PDF")
-        btn_pdf.setObjectName("BtnExportRed")
-        btn_pdf.setFixedSize(70, 28)
-        btn_pdf.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_pdf.clicked.connect(self._handle_export_pdf)
-
-        hb_layout.addLayout(title_col)
-        hb_layout.addStretch()
-        hb_layout.addWidget(btn_refresh)
-        hb_layout.addWidget(btn_csv)
-        hb_layout.addWidget(btn_xls)
-        hb_layout.addWidget(btn_pdf)
-        root.addWidget(header_bar)
-
-        # ── Scrollable body ───────────────────────────────────
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(10)
-
-        # ── Stat cards ────────────────────────────────────────
+        # ── Stat cards ───────────────────────────────────────
         stat_row = QHBoxLayout()
-        stat_row.setSpacing(8)
-        self._stat_cards = {}
-        card_defs = [
-            ("total",           "Total Medicines",  "StatCard",      "StatValBig",   "StatKey"),
-            ("inventory_value", "Inventory Value",  "StatCard",      "StatValBig",   "StatKey"),
-            ("expired",         "Expired",          "StatCardAlert", "StatValAlert", "StatKeyAlert"),
-            ("expiring_soon",   "Expiring Soon",    "StatCardWarn",  "StatValWarn",  "StatKeyWarn"),
-            ("low_stock",       "Low Stock",        "StatCardWarn",  "StatValWarn",  "StatKeyWarn"),
+        stat_row.setSpacing(10)
+        self._stat_labels = {}
+        stat_defs = [
+            ("total_meds", "Total Medicines", "#4F46E5", "#EEF2FF"),
+            ("added",      "Added",            "#166534", "#DCFCE7"),
+            ("updated",    "Updated",          "#1D4ED8", "#DBEAFE"),
+            ("deleted",    "Deleted",          "#991B1B", "#FEE2E2"),
+            ("dispensed",  "Dispensed",        "#B45309", "#FFFBEB"),
         ]
-        for key, label, card_obj, val_obj, key_obj in card_defs:
+        for key, label, color, bg in stat_defs:
             card = QFrame()
-            card.setObjectName(card_obj)
-            card.setFixedHeight(76)
-            c_layout = QVBoxLayout(card)
-            c_layout.setContentsMargins(14, 10, 14, 10)
-            c_layout.setSpacing(4)
-            k_lbl = QLabel(label)
-            k_lbl.setObjectName(key_obj)
-            v_lbl = QLabel("—")
-            v_lbl.setObjectName(val_obj)
-            c_layout.addWidget(k_lbl)
-            c_layout.addWidget(v_lbl)
-            self._stat_cards[key] = v_lbl
-            stat_row.addWidget(card, stretch=1)
-        layout.addLayout(stat_row)
+            card.setStyleSheet(
+                f"QFrame{{background:{bg};border-radius:10px;border:1px solid #E5E7EB;}}"
+                f"QLabel{{background:transparent;border:none;}}"
+            )
+            card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(14, 10, 14, 10)
+            cl.setSpacing(2)
+            val_lbl = QLabel("—")
+            val_lbl.setStyleSheet(
+                f"color:{color};font-size:22px;font-weight:700;"
+                f"font-family:'Segoe UI',sans-serif;"
+            )
+            name_lbl = QLabel(label)
+            name_lbl.setStyleSheet(
+                "color:#52525B;font-size:11px;font-weight:500;"
+                "font-family:'Segoe UI',sans-serif;"
+            )
+            cl.addWidget(val_lbl)
+            cl.addWidget(name_lbl)
+            self._stat_labels[key] = val_lbl
+            stat_row.addWidget(card)
+        root.addLayout(stat_row)
 
-        # ── Filter bar ────────────────────────────────────────
-        filter_bar = QFrame()
-        filter_bar.setObjectName("FilterBar")
-        filter_bar.setFixedHeight(62)
-        filter_layout = QHBoxLayout(filter_bar)
-        filter_layout.setContentsMargins(16, 0, 16, 0)
-        filter_layout.setSpacing(6)
+        # ── Filter row ───────────────────────────────────────
+        filter_row = QHBoxLayout()
+        filter_row.setSpacing(8)
 
-        filter_lbl = QLabel("Filter:")
-        filter_lbl.setObjectName("StatKey")
-
-        self.search_input = QLineEdit()
-        self.search_input.setObjectName("SearchInput")
-        self.search_input.setPlaceholderText("Search user or medicine…")
-        self.search_input.textChanged.connect(self._apply_audit_filter)
-
-        self.action_combo = QComboBox()
-        self.action_combo.setObjectName("FilterCombo")
-        self.action_combo.addItems(["All Actions", "Add", "Update", "Delete"])
-        self.action_combo.view().setStyleSheet("color: #000000; background: #FFFFFF;")
-        self.action_combo.setFixedWidth(110)
-        self.action_combo.currentTextChanged.connect(self._apply_audit_filter)
-
-        date_from_lbl = QLabel("From:")
-        date_from_lbl.setObjectName("StatKey")
+        lbl_from = QLabel("From:")
+        lbl_from.setObjectName("FilterLabel")
         self.date_from = QDateEdit()
-        self.date_from.setObjectName("DateInput")
-        self.date_from.setDate(QDate.currentDate().addMonths(-1))
+        self.date_from.setObjectName("DateFilter")
         self.date_from.setCalendarPopup(True)
-        self.date_from.setDisplayFormat("MM/dd/yy")
-        self.date_from.setFixedWidth(90)
+        self.date_from.setDisplayFormat("yyyy-MM-dd")
+        self.date_from.setDate(QDate.currentDate().addMonths(-1))
 
-        date_to_lbl = QLabel("To:")
-        date_to_lbl.setObjectName("StatKey")
+        lbl_to = QLabel("To:")
+        lbl_to.setObjectName("FilterLabel")
         self.date_to = QDateEdit()
-        self.date_to.setObjectName("DateInput")
-        self.date_to.setDate(QDate.currentDate())
+        self.date_to.setObjectName("DateFilter")
         self.date_to.setCalendarPopup(True)
-        self.date_to.setDisplayFormat("MM/dd/yy")
-        self.date_to.setFixedWidth(90)
+        self.date_to.setDisplayFormat("yyyy-MM-dd")
+        self.date_to.setDate(QDate.currentDate())
 
-        self.rows_combo = QComboBox()
-        self.rows_combo.setObjectName("FilterCombo")
-        self.rows_combo.addItems(["Show 25", "Show 50", "Show 100"])
-        self.rows_combo.view().setStyleSheet("color: #000000; background: #FFFFFF;")
-        self.rows_combo.setMaximumWidth(100)
-        self.rows_combo.currentTextChanged.connect(self._apply_audit_filter)
+        self.type_filter = QComboBox()
+        self.type_filter.setObjectName("TypeFilter")
+        self.type_filter.addItems(["All Types", "ADD", "UPDATE", "DELETE", "DISPENSE"])
 
-        btn_clear = QPushButton("Clear")
-        btn_clear.setObjectName("BtnClearFilter")
-        btn_clear.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
-        btn_clear.clicked.connect(self._clear_filters)
+        filter_row.addWidget(lbl_from)
+        filter_row.addWidget(self.date_from)
+        filter_row.addSpacing(4)
+        filter_row.addWidget(lbl_to)
+        filter_row.addWidget(self.date_to)
+        filter_row.addSpacing(8)
+        filter_row.addWidget(self.type_filter)
+        filter_row.addStretch()
 
-        filter_layout.addWidget(filter_lbl)
-        filter_layout.addWidget(self.search_input, stretch=1)
-        filter_layout.addWidget(self.action_combo)
-        filter_layout.addWidget(date_from_lbl)
-        filter_layout.addWidget(self.date_from)
-        filter_layout.addWidget(date_to_lbl)
-        filter_layout.addWidget(self.date_to)
-        filter_layout.addWidget(self.rows_combo)
-        filter_layout.addWidget(btn_clear)
-        layout.addWidget(filter_bar)
+        self._filter_timer = QTimer()
+        self._filter_timer.setSingleShot(True)
+        self._filter_timer.setInterval(300)
+        self._filter_timer.timeout.connect(self._load)
+        self.date_from.dateChanged.connect(lambda: self._filter_timer.start())
+        self.date_to.dateChanged.connect(lambda: self._filter_timer.start())
+        self.type_filter.currentIndexChanged.connect(self._load)
 
-        # ── Charts + Breakdown row ────────────────────────────
-        mid_row = QHBoxLayout()
-        mid_row.setSpacing(10)
+        root.addLayout(filter_row)
 
-        # Pie chart
-        pie_card = QFrame()
-        pie_card.setObjectName("ChartCard")
-        pie_layout = QVBoxLayout(pie_card)
-        pie_layout.setContentsMargins(14, 10, 14, 10)
-        pie_layout.setSpacing(6)
-        pie_title = QLabel("Medicines by Category")
-        pie_title.setObjectName("SectionTitle")
-        pie_layout.addWidget(pie_title)
-        self._category_canvas = ChartCanvas(width=4, height=2.6)
-        pie_layout.addWidget(self._category_canvas)
-        mid_row.addWidget(pie_card, stretch=5)
-
-        # Bar chart
-        bar_card = QFrame()
-        bar_card.setObjectName("ChartCard")
-        bar_layout = QVBoxLayout(bar_card)
-        bar_layout.setContentsMargins(14, 10, 14, 10)
-        bar_layout.setSpacing(6)
-        bar_title = QLabel("Stock Status Overview")
-        bar_title.setObjectName("SectionTitle")
-        bar_layout.addWidget(bar_title)
-        self._status_canvas = ChartCanvas(width=3.5, height=2.6)
-        bar_layout.addWidget(self._status_canvas)
-        mid_row.addWidget(bar_card, stretch=4)
-
-        # Category breakdown
-        breakdown_card = QFrame()
-        breakdown_card.setObjectName("BreakdownCard")
-        self._breakdown_layout = QVBoxLayout(breakdown_card)
-        self._breakdown_layout.setContentsMargins(14, 10, 14, 10)
-        self._breakdown_layout.setSpacing(8)
-        b_title = QLabel("Category Breakdown")
-        b_title.setObjectName("SectionTitle")
-        self._breakdown_layout.addWidget(b_title)
-        self._breakdown_content_layout = QVBoxLayout()
-        self._breakdown_content_layout.setSpacing(6)
-        self._breakdown_layout.addLayout(self._breakdown_content_layout)
-        self._breakdown_layout.addStretch()
-        mid_row.addWidget(breakdown_card, stretch=3)
-
-        layout.addLayout(mid_row)
-
-        # ── Audit log ─────────────────────────────────────────
-        audit_card = QFrame()
-        audit_card.setObjectName("AuditCard")
-        audit_layout = QVBoxLayout(audit_card)
-        audit_layout.setContentsMargins(0, 0, 0, 12)
-        audit_layout.setSpacing(0)
-
-        audit_header = QHBoxLayout()
-        audit_header.setContentsMargins(16, 14, 16, 10)
-        a_title = QLabel("Recent Activity")
-        a_title.setObjectName("SectionTitle")
-        self.audit_count_lbl = QLabel("")
-        self.audit_count_lbl.setObjectName("StatKey")
-        audit_header.addWidget(a_title)
-        audit_header.addStretch()
-        audit_header.addWidget(self.audit_count_lbl)
-        audit_layout.addLayout(audit_header)
-
-        self.audit_table = QTableWidget()
-        self.audit_table.setColumnCount(5)
-        self.audit_table.setHorizontalHeaderLabels(["ID", "User", "Action", "Medicine", "When"])
-        self.audit_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.audit_table.verticalHeader().setVisible(False)
-        self.audit_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.audit_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.audit_table.setAlternatingRowColors(True)
-        self.audit_table.setStyleSheet(
-            "QTableWidget{alternate-background-color:#F9FAFB;}"
+        # ── Card + tabs ──────────────────────────────────────
+        card = QFrame()
+        card.setObjectName("TableCard")
+        card.setStyleSheet(
+            "QFrame#TableCard{background:#FFFFFF;border-radius:12px;"
+            "border:1px solid #E5E7EB;}"
         )
-        self.audit_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.audit_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        audit_layout.addWidget(self.audit_table)
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(0, 0, 0, 0)
+        card_layout.setSpacing(0)
 
-        layout.addWidget(audit_card, stretch=1)
+        # Tab bar
+        tab_bar = QFrame()
+        tab_bar.setStyleSheet(
+            "background:#F8FAFC;border-bottom:1px solid #E5E7EB;"
+            "border-top-left-radius:12px;border-top-right-radius:12px;"
+        )
+        tab_layout = QHBoxLayout(tab_bar)
+        tab_layout.setContentsMargins(16, 8, 16, 8)
+        tab_layout.setSpacing(8)
 
-        scroll.setWidget(content)
-        root.addWidget(scroll)
+        self._tab_buttons = []
+        for label, idx in [("Audit Log", 0), ("Top Dispensed", 1)]:
+            btn = QPushButton(label)
+            btn.setObjectName("BtnTabActive" if idx == 0 else "BtnTab")
+            btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            btn.clicked.connect(lambda _, i=idx: self._switch_tab(i))
+            btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            btn.setMinimumWidth(120)
+            self._tab_buttons.append(btn)
+            tab_layout.addWidget(btn)
+        tab_layout.addStretch()
+        card_layout.addWidget(tab_bar)
 
-    # ── LOAD REPORT ───────────────────────────────────────────
-    def _load_report(self):
+        # Tables
+        self.stack = QStackedWidget()
+        self.stack.setStyleSheet("background:#FFFFFF;")
+
+        self.table_log = self._make_table(
+            ["ID", "Action", "Medicine", "Notes", "Performed By", "Date & Time"]
+        )
+        self.table_dispense = self._make_table(["Medicine", "Times Dispensed"])
+
+        for tbl in (self.table_log, self.table_dispense):
+            w = QWidget(); w.setStyleSheet("background:#FFFFFF;")
+            l = QVBoxLayout(w); l.setContentsMargins(0,0,0,0); l.setSpacing(0)
+            l.addWidget(tbl)
+            self.stack.addWidget(w)
+
+        card_layout.addWidget(self.stack)
+
+        # Pagination bar for Audit Log
+        self._pag_log = self._make_pagination_bar("log")
+        card_layout.addWidget(self._pag_log)
+
+        # Pagination bar for Top Dispensed
+        self._pag_disp = self._make_pagination_bar("disp")
+        card_layout.addWidget(self._pag_disp)
+
+        root.addWidget(card)
+
+    # ── TAB SWITCH ────────────────────────────────────────────
+    def _switch_tab(self, idx):
+        self._tab_idx = idx
+        self.stack.setCurrentIndex(idx)
+        for i, btn in enumerate(self._tab_buttons):
+            btn.setObjectName("BtnTabActive" if i == idx else "BtnTab")
+            btn.setStyle(btn.style())
+
+    # ── TABLE FACTORY ─────────────────────────────────────────
+    def _make_table(self, headers):
+        t = QTableWidget()
+        t.setColumnCount(len(headers))
+        for col, h in enumerate(headers):
+            item = QTableWidgetItem(h)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+            t.setHorizontalHeaderItem(col, item)
+        t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        t.verticalHeader().setVisible(False)
+        t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        t.setShowGrid(False)
+        t.setMouseTracking(True)
+        t.verticalHeader().setDefaultSectionSize(46)
+        return t
+
+    # ── LOAD ──────────────────────────────────────────────────
+    def _load(self):
         try:
-            data = controller_get_report()
+            d_from   = self.date_from.date().toPyDate()
+            d_to     = self.date_to.date().toPyDate()
+            action   = self.type_filter.currentText()
+
+            stats = get_summary_stats(d_from, d_to)
+            for key, lbl in self._stat_labels.items():
+                lbl.setText(str(stats.get(key, 0)))
+
+            logs = get_transaction_log(d_from, d_to, action)
+            self._populate_log(logs)
+
+            top = get_top_dispensed(d_from, d_to)
+            self._populate_dispensed(top)
+
+            self.count_label.setText(
+                f"{len(logs)} record{'s' if len(logs)!=1 else ''}"
+            )
         except Exception as e:
-            QMessageBox.critical(self, "Error", f"Could not load report:\n{e}")
+            print(f"[ReportView] load error: {e}")
+            self.count_label.setText("Error loading")
+
+    # ── POPULATE LOG ──────────────────────────────────────────
+    def _populate_log(self, rows):
+        self._log_rows = rows
+        self._page_log = 0
+        self._render_log_page()
+
+    def _render_log_page(self):
+        rows = self._log_rows
+        self.table_log.setRowCount(0)
+        if not rows:
+            self._set_empty(self.table_log, "No records found for this period.", 6)
+            self._refresh_pagination("log")
             return
 
-        stats     = data["stats"]
-        breakdown = data.get("breakdown", [])
-        audit     = data.get("audit_log", [])
+        action_colors = {
+            "ADD":      ("#166534", "#DCFCE7"),
+            "UPDATE":   ("#1D4ED8", "#DBEAFE"),
+            "DELETE":   ("#991B1B", "#FEE2E2"),
+            "DISPENSE": ("#9A3412", "#FFEDD5"),
+            "STOCK":    ("#52525B", "#F3F4F6"),
+        }
 
-        self._all_audit = audit
-        self._populate_stat_cards(stats)
-        self._populate_breakdown(breakdown)
-        self._apply_audit_filter()
-        self._draw_category_pie(breakdown)
-        self._draw_status_bar(stats)
+        start = self._page_log * self._page_size
+        page_rows = rows[start: start + self._page_size]
 
-    # ── STAT CARDS ────────────────────────────────────────────
-    def _populate_stat_cards(self, s):
-        self._stat_cards["total"].setText(str(s.get("total", 0)))
-        self._stat_cards["inventory_value"].setText(format_currency(s.get("inventory_value", 0)))
-        self._stat_cards["expired"].setText(str(s.get("expired", 0)))
-        self._stat_cards["expiring_soon"].setText(str(s.get("expiring_soon", 0)))
-        self._stat_cards["low_stock"].setText(str(s.get("low_stock", 0)))
+        for i, r in enumerate(page_rows):
+            self.table_log.insertRow(i)
+            action = str(r.get("action", "")).upper()
+            tc, bg = action_colors.get(action, ("#1E293B", "#FFFFFF"))
+            vals = [
+                str(r.get("id", "")),
+                action,
+                str(r.get("medicine", "") or "—"),
+                str(r.get("notes", "") or "—"),
+                str(r.get("performed_by", "") or "—"),
+                str(r.get("performed_at", ""))[:19],
+            ]
+            for col, val in enumerate(vals):
+                item = QTableWidgetItem(val)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+                if col == 1:
+                    item.setForeground(QColor(tc))
+                    f = item.font(); f.setBold(True); item.setFont(f)
+                self.table_log.setItem(i, col, item)
+            self.table_log.setRowHeight(i, 46)
+        self._refresh_pagination("log")
 
-    # ── BREAKDOWN ─────────────────────────────────────────────
-    def _populate_breakdown(self, breakdown):
-        while self._breakdown_content_layout.count():
-            item = self._breakdown_content_layout.takeAt(0)
+    # ── POPULATE DISPENSED ────────────────────────────────────
+    def _populate_dispensed(self, rows):
+        self._disp_rows = rows
+        self._page_disp = 0
+        self._render_disp_page()
+
+    def _render_disp_page(self):
+        rows = self._disp_rows
+        self.table_dispense.setRowCount(0)
+        if not rows:
+            self._set_empty(self.table_dispense, "No dispense records for this period.", 2)
+            self._refresh_pagination("disp")
+            return
+
+        start = self._page_disp * self._page_size
+        page_rows = rows[start: start + self._page_size]
+
+        for i, r in enumerate(page_rows):
+            self.table_dispense.insertRow(i)
+            name = QTableWidgetItem(str(r.get("name", "")))
+            name.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+            f = name.font(); f.setBold(True); f.setPointSize(13); name.setFont(f)
+
+            qty = QTableWidgetItem(str(r.get("total_dispensed", "")))
+            qty.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight)
+            qty.setForeground(QColor("#B45309"))
+            f2 = qty.font(); f2.setBold(True); qty.setFont(f2)
+
+            self.table_dispense.setItem(i, 0, name)
+            self.table_dispense.setItem(i, 1, qty)
+            self.table_dispense.setRowHeight(i, 46)
+        self._refresh_pagination("disp")
+
+    # ── PAGINATION ───────────────────────────────────────────
+    def _make_pagination_bar(self, which):
+        bar = QFrame()
+        bar.setStyleSheet(
+            "QFrame{background:#FAFAFA;border-top:1px solid #F1F5F9;"
+            "border-bottom-left-radius:12px;border-bottom-right-radius:12px;}"
+        )
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(16, 8, 16, 8)
+        layout.setSpacing(4)
+
+        lbl = QLabel("")
+        lbl.setObjectName("PageInfo")
+        layout.addWidget(lbl)
+        layout.addStretch()
+
+        prev_btn = QPushButton("‹ Prev")
+        prev_btn.setObjectName("BtnPage")
+        prev_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        prev_btn.clicked.connect(lambda: self._prev_page(which))
+        layout.addWidget(prev_btn)
+
+        # Page number buttons container
+        num_container = QWidget()
+        num_container.setStyleSheet("background:transparent;")
+        num_layout = QHBoxLayout(num_container)
+        num_layout.setContentsMargins(0,0,0,0)
+        num_layout.setSpacing(4)
+        layout.addWidget(num_container)
+
+        next_btn = QPushButton("Next ›")
+        next_btn.setObjectName("BtnPage")
+        next_btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+        next_btn.clicked.connect(lambda: self._next_page(which))
+        layout.addWidget(next_btn)
+
+        bar._lbl       = lbl
+        bar._prev_btn  = prev_btn
+        bar._next_btn  = next_btn
+        bar._num_layout = num_layout
+        bar._num_container = num_container
+        return bar
+
+    def _refresh_pagination(self, which):
+        if which == "log":
+            rows   = self._log_rows
+            page   = self._page_log
+            bar    = self._pag_log
+        else:
+            rows   = self._disp_rows
+            page   = self._page_disp
+            bar    = self._pag_disp
+
+        total      = len(rows)
+        total_pages = max(1, (total + self._page_size - 1) // self._page_size)
+        start      = page * self._page_size + 1 if total else 0
+        end        = min((page + 1) * self._page_size, total)
+
+        bar._lbl.setText(f"Showing {start}–{end} of {total} records")
+        bar._prev_btn.setEnabled(page > 0)
+        bar._next_btn.setEnabled(page < total_pages - 1)
+
+        # Rebuild page number buttons
+        while bar._num_layout.count():
+            item = bar._num_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
 
-        if not breakdown:
-            lbl = QLabel("No category data available.")
-            lbl.setObjectName("StatKey")
-            self._breakdown_content_layout.addWidget(lbl)
+        # Show up to 5 page numbers around current
+        window_start = max(0, page - 2)
+        window_end   = min(total_pages, window_start + 5)
+        window_start = max(0, window_end - 5)
+
+        for p in range(window_start, window_end):
+            btn = QPushButton(str(p + 1))
+            btn.setObjectName("BtnPageActive" if p == page else "BtnPage")
+            btn.setCursor(QCursor(Qt.CursorShape.PointingHandCursor))
+            btn.setFixedWidth(32)
+            btn.clicked.connect(lambda _, pg=p: self._goto_page(which, pg))
+            bar._num_layout.addWidget(btn)
+
+        bar.setVisible(total_pages > 1)
+
+    def _prev_page(self, which):
+        if which == "log" and self._page_log > 0:
+            self._page_log -= 1
+            self._render_log_page()
+        elif which == "disp" and self._page_disp > 0:
+            self._page_disp -= 1
+            self._render_disp_page()
+
+    def _next_page(self, which):
+        if which == "log":
+            total_pages = max(1, (len(self._log_rows) + self._page_size - 1) // self._page_size)
+            if self._page_log < total_pages - 1:
+                self._page_log += 1
+                self._render_log_page()
+        else:
+            total_pages = max(1, (len(self._disp_rows) + self._page_size - 1) // self._page_size)
+            if self._page_disp < total_pages - 1:
+                self._page_disp += 1
+                self._render_disp_page()
+
+    def _goto_page(self, which, page):
+        if which == "log":
+            self._page_log = page
+            self._render_log_page()
+        else:
+            self._page_disp = page
+            self._render_disp_page()
+
+    # ── HELPERS ───────────────────────────────────────────────
+    def _set_empty(self, table, msg, col_span):
+        table.setRowCount(1)
+        item = QTableWidgetItem(msg)
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item.setForeground(QColor("#9CA3AF"))
+        table.setItem(0, 0, item)
+        table.setSpan(0, 0, 1, col_span)
+        table.setRowHeight(0, 80)
+
+    # ── EXPORT PDF ────────────────────────────────────────────
+    def _export_pdf(self):
+        d_from  = self.date_from.date().toPyDate()
+        d_to    = self.date_to.date().toPyDate()
+        action  = self.type_filter.currentText()
+
+        if self._tab_idx == 0:
+            tab_title = "Audit Log Report"
+            headers   = ["ID", "Action", "Medicine", "Notes", "Performed By", "Date & Time"]
+            data      = get_transaction_log(d_from, d_to, action)
+            rows      = [[r.get("id"), r.get("action"), r.get("medicine","") or "—",
+                          r.get("notes","") or "—", r.get("performed_by","") or "—",
+                          str(r.get("performed_at",""))[:19]] for r in data]
+        else:
+            tab_title = "Top Dispensed Medicines"
+            headers   = ["Medicine", "Times Dispensed"]
+            data      = get_top_dispensed(d_from, d_to)
+            rows      = [[r.get("name"), r.get("total_dispensed")] for r in data]
+
+        if not rows:
+            QMessageBox.information(self, "No Data", "No data to export.")
             return
 
-        max_count = max((r["count"] for r in breakdown), default=1)
-        for row in breakdown:
-            row_widget = QWidget()
-            row_layout = QVBoxLayout(row_widget)
-            row_layout.setContentsMargins(0, 0, 0, 0)
-            row_layout.setSpacing(3)
-
-            label_row = QHBoxLayout()
-            cat_lbl = QLabel(str(row["category"])[:24])
-            cat_lbl.setObjectName("CatLabel")
-            count_lbl = QLabel(str(row["count"]))
-            count_lbl.setObjectName("CatCount")
-            count_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
-            label_row.addWidget(cat_lbl)
-            label_row.addStretch()
-            label_row.addWidget(count_lbl)
-
-            bar = QProgressBar()
-            bar.setRange(0, max_count)
-            bar.setValue(row["count"])
-            bar.setTextVisible(False)
-            bar.setFixedHeight(6)
-
-            row_layout.addLayout(label_row)
-            row_layout.addWidget(bar)
-            self._breakdown_content_layout.addWidget(row_widget)
-
-    # ── AUDIT FILTER (client-side) ────────────────────────────
-    def _apply_audit_filter(self):
-        search = self.search_input.text().strip().lower()
-        action_filter = self.action_combo.currentText()
-        limit_map = {"Show 25": 25, "Show 50": 50, "Show 100": 100}
-        limit = limit_map.get(self.rows_combo.currentText(), 25)
-
-        filtered = []
-        for log in self._all_audit:
-            action = str(log.get("action", "")).lower()
-            user   = str(log.get("username", "")).lower()
-            med    = str(log.get("medicine_name", "")).lower()
-
-            if action_filter != "All Actions" and action != action_filter.lower():
-                continue
-            if search and search not in user and search not in med:
-                continue
-            filtered.append(log)
-
-        self._populate_audit(filtered[:limit])
-
-    def _clear_filters(self):
-        self.search_input.clear()
-        self.action_combo.setCurrentIndex(0)
-        self.rows_combo.setCurrentIndex(0)
-        self.date_from.setDate(QDate.currentDate().addMonths(-1))
-        self.date_to.setDate(QDate.currentDate())
-        self._apply_audit_filter()
-
-    # ── AUDIT TABLE ───────────────────────────────────────────
-    def _populate_audit(self, audit):
-        self.audit_table.setRowCount(0)
-        self.audit_count_lbl.setText(f"Showing {len(audit)} entries")
-
-        if not audit:
-            self.audit_table.setRowCount(1)
-            item = QTableWidgetItem("No activity matches the current filter.")
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            item.setForeground(QColor("#9CA3AF"))
-            self.audit_table.setItem(0, 0, item)
-            self.audit_table.setSpan(0, 0, 1, 5)
-            return
-
-        self.audit_table.setSpan(0, 0, 1, 1)
-        ACTION_COLORS = {
-            "add":    {"text": "#166534", "bg": "#DCFCE7"},
-            "update": {"text": "#1E40AF", "bg": "#DBEAFE"},
-            "delete": {"text": "#991B1B", "bg": "#FEE2E2"},
+        stats = get_summary_stats(d_from, d_to)
+        summary = {
+            "Total Medicines": stats["total_meds"],
+            "Added":           stats["added"],
+            "Updated":         stats["updated"],
+            "Deleted":         stats["deleted"],
+            "Dispensed":       stats["dispensed"],
         }
-        for i, log in enumerate(audit):
-            self.audit_table.insertRow(i)
-            self.audit_table.setItem(i, 0, QTableWidgetItem(str(log["id"])))
-            self.audit_table.setItem(i, 1, QTableWidgetItem(str(log.get("username", ""))))
 
-            action_str = str(log.get("action", "")).lower()
-            action_item = QTableWidgetItem(action_str.capitalize())
-            action_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            colors = ACTION_COLORS.get(action_str, {"text": "#374151", "bg": "#F3F4F6"})
-            action_item.setForeground(QColor(colors["text"]))
-            action_item.setBackground(QColor(colors["bg"]))
-            self.audit_table.setItem(i, 2, action_item)
+        title = f"MediTrack — {tab_title}  ({d_from} to {d_to})"
 
-            self.audit_table.setItem(i, 3, QTableWidgetItem(str(log.get("medicine_name", ""))))
-            self.audit_table.setItem(i, 4, QTableWidgetItem(format_date(log.get("performed_at"))))
-            self.audit_table.setRowHeight(i, 46)
-
-    # ── CHARTS ────────────────────────────────────────────────
-    def _draw_category_pie(self, breakdown):
-        fig = self._category_canvas.fig
-        fig.clear()
-        ax = fig.add_subplot(111)
-        ax.set_facecolor("#FFFFFF")
-        fig.patch.set_facecolor("#FFFFFF")
-
-        if not breakdown:
-            ax.text(0.5, 0.5, "No data", ha="center", va="center",
-                    color="#9CA3AF", fontsize=11, transform=ax.transAxes)
-            ax.axis("off")
-            self._category_canvas.draw()
-            return
-
-        rows = sorted(breakdown, key=lambda r: r.get("count", 0) or 0, reverse=True)[:8]
-        cleaned = []
-        for row in rows:
-            try:
-                value = float(row.get("count", 0))
-            except (TypeError, ValueError):
-                continue
-            if not math.isfinite(value) or value <= 0:
-                continue
-            cleaned.append((str(row.get("category", "Unknown"))[:16], value))
-
-        if not cleaned:
-            ax.text(0.5, 0.5, "No data", ha="center", va="center",
-                    color="#9CA3AF", fontsize=11, transform=ax.transAxes)
-            ax.axis("off")
-            self._category_canvas.draw()
-            return
-
-        labels, values = zip(*cleaned)
-        colors = ["#4F46E5", "#6366F1", "#818CF8", "#A5B4FC",
-                  "#C7D2FE", "#E0E7FF", "#F3F4F8", "#CBD5E1"][:len(values)]
-
-        wedges, _, autotexts = ax.pie(
-            values, labels=None, colors=colors, autopct="%1.0f%%",
-            startangle=90, pctdistance=0.72,
-            wedgeprops={"edgecolor": "white", "linewidth": 1.2}
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save PDF Report",
+            f"meditrack_{tab_title.lower().replace(' ','_')}_{d_from}_{d_to}.pdf",
+            "PDF Files (*.pdf)"
         )
-        for at in autotexts:
-            at.set_fontsize(8)
-            at.set_color("#1F2937")
-            at.set_fontweight("bold")
-
-        ax.legend(wedges, labels, loc="center left", bbox_to_anchor=(1.0, 0.5),
-                  fontsize=8, frameon=False, labelcolor="#374151")
-        ax.axis("equal")
-        fig.tight_layout(pad=0.5)
-        self._category_canvas.draw()
-
-    def _draw_status_bar(self, stats):
-        fig = self._status_canvas.fig
-        fig.clear()
-        ax = fig.add_subplot(111)
-        ax.set_facecolor("#FFFFFF")
-        fig.patch.set_facecolor("#FFFFFF")
-
-        total    = stats.get("total", 0)
-        expired  = stats.get("expired", 0)
-        expiring = stats.get("expiring_soon", 0)
-        low      = stats.get("low_stock", 0)
-        normal   = max(total - expired - expiring - low, 0)
-
-        values     = [normal, expiring, expired, low]
-        labels     = ["Normal", "Expiring", "Expired", "Low Stock"]
-        bar_colors = ["#4F46E5", "#F59E0B", "#EF4444", "#F97316"]
-
-        if sum(values) == 0:
-            ax.text(0.5, 0.5, "No data", ha="center", va="center",
-                    color="#9CA3AF", fontsize=11, transform=ax.transAxes)
-            ax.axis("off")
-            self._status_canvas.draw()
+        if not path:
             return
 
-        bars = ax.bar(labels, values, color=bar_colors, width=0.5, zorder=3)
-        max_val = max(values) if values else 1
-        for bar, val in zip(bars, values):
-            ax.text(
-                bar.get_x() + bar.get_width() / 2,
-                bar.get_height() + max_val * 0.03,
-                str(val), ha="center", va="bottom",
-                fontsize=8, color="#1F2937", fontweight="600"
-            )
-
-        ax.set_ylim(0, max_val * 1.3 if max_val else 1)
-        ax.tick_params(colors="#6B7280", labelsize=9)
-        ax.spines["top"].set_visible(False)
-        ax.spines["right"].set_visible(False)
-        ax.spines["left"].set_color("#E5E7EB")
-        ax.spines["bottom"].set_color("#E5E7EB")
-        ax.grid(axis="y", color="#E5E7EB", linestyle="--", linewidth=0.7, alpha=0.8, zorder=0)
-        fig.tight_layout(pad=0.5)
-        self._status_canvas.draw()
-
-    # ── EXPORT ────────────────────────────────────────────────
-    def _handle_export(self):
-        filepath, _ = QFileDialog.getSaveFileName(
-            self, "Export Inventory to CSV", "inventory_export.csv", "CSV Files (*.csv)")
-        if not filepath:
-            return
-        try:
-            result = controller_export_csv(filepath)
-            if result:
-                QMessageBox.information(self, "Export Successful", f"File saved to:\n{result}")
-            else:
-                msg = QMessageBox(self)
-                msg.setIcon(QMessageBox.Icon.Warning)
-                msg.setWindowTitle("Export Warning")
-                msg.setText("<span style='color:#000000;'>Export completed but no data was written.</span>")
-                msg.exec()
-        except Exception as e:
-            QMessageBox.critical(self, "Export Failed", str(e))
-
-    def _handle_export_excel(self):
-        filepath, _ = QFileDialog.getSaveFileName(
-            self, "Export Inventory to Excel", "inventory_export.xls", "Excel Files (*.xls)")
-        if not filepath:
-            return
-        try:
-            result = controller_export_excel(filepath)
-            if result:
-                QMessageBox.information(self, "Export Successful", f"File saved to:\n{result}")
-            else:
-                msg = QMessageBox(self)
-                msg.setIcon(QMessageBox.Icon.Warning)
-                msg.setWindowTitle("Export Warning")
-                msg.setText("<span style='color:#000000;'>Export completed but no data was written.</span>")
-                msg.exec()
-        except Exception as e:
-            QMessageBox.critical(self, "Export Failed", str(e))
-
-    def _handle_export_pdf(self):
-        filepath, _ = QFileDialog.getSaveFileName(
-            self, "Export Inventory to PDF", "inventory_export.pdf", "PDF Files (*.pdf)")
-        if not filepath:
-            return
-        try:
-            result = controller_export_pdf(filepath)
-            if result:
-                QMessageBox.information(self, "Export Successful", f"File saved to:\n{result}")
-            else:
-                msg = QMessageBox(self)
-                msg.setIcon(QMessageBox.Icon.Warning)
-                msg.setWindowTitle("Export Warning")
-                msg.setText("<span style='color:#000000;'>Export completed but no data was written.</span>")
-                msg.exec()
-        except Exception as e:
-            QMessageBox.critical(self, "Export Failed", str(e))
+        ok, err = export_report_pdf(path, title, headers, rows, summary)
+        if ok:
+            QMessageBox.information(self, "Exported", f"PDF saved to:\n{path}")
+        else:
+            QMessageBox.critical(self, "Export Failed",
+                f"Could not export PDF.\n\n{err}")
 
 
+# ── Standalone preview ────────────────────────────────────────
 if __name__ == "__main__":
     import sys
     from PyQt6.QtWidgets import QApplication
     app = QApplication(sys.argv)
     win = ReportView(user_id=1)
     win.setWindowTitle("Generate Report")
-    win.resize(1280, 800)
+    win.resize(1200, 700)
     win.show()
     sys.exit(app.exec())
