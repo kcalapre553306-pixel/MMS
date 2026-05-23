@@ -4,10 +4,6 @@ from database.db_connection import get_connection, close_connection
 
 class AuthController:
 
-<<<<<<< HEAD
-=======
-    # ── LOGIN ─────────────────────────────────────────────────
->>>>>>> 56d7a9e1899d280074641c6290d37c5d39644129
     @staticmethod
     def login(username: str, password: str) -> dict:
         conn = get_connection()
